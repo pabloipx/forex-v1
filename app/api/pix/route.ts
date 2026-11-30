@@ -34,7 +34,7 @@ function sanitizeEmail(raw: string | null | undefined, userId: string): string {
   const email = (raw || "").trim().toLowerCase()
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
   if (valid) return email
-  return `user-${userId.slice(0, 8)}@profittradingglobal.com`
+  return `user-${userId.slice(0, 8)}@kryptobit.org`
 }
 
 // Telefone: recusado com "Invalid phone number" quando nao e um numero BR plausivel. Aceita 10

@@ -286,7 +286,7 @@ export function OfferDetail({ offer, affiliate, onBack }: OfferDetailProps) {
               <div>
                 <p className="text-[15px] text-gray-500">Site</p>
                 <a href="/" className="text-[15px] text-blue-700 hover:underline">
-                  https://profittradingglobal.com
+                  https://www.kryptobit.org
                 </a>
               </div>
               <div>
