@@ -36,6 +36,7 @@ export function MarketsSection() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [filter, setFilter] = useState<string>("all")
+  const [search, setSearch] = useState("")
 
   const save = async (symbol: string, patch: Record<string, unknown>) => {
     setBusy(symbol)
@@ -51,12 +52,23 @@ export function MarketsSection() {
     }
   }
 
-  const rows = (data ?? []).filter((m) => filter === "all" || m.category === filter)
+  const q = search.trim().toUpperCase()
+  const rows = (data ?? []).filter((m) => (filter === "all" || m.category === filter) && (!q || m.symbol.includes(q)))
 
   return (
     <Panel
       title="Mercados e parâmetros de negociação"
       action={
+        <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center">
+          <span className="sr-only">Buscar mercado</span>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={`Buscar entre ${data?.length ?? 0}`}
+            className="h-7 w-40 rounded border border-term-line bg-term-bg px-2 text-xs text-term-text outline-none placeholder:text-term-muted focus:border-primary"
+          />
+        </label>
         <div role="radiogroup" aria-label="Categoria" className="flex gap-1">
           {[
             ["all", "Todos"],
@@ -74,6 +86,7 @@ export function MarketsSection() {
               {l}
             </button>
           ))}
+        </div>
         </div>
       }
     >

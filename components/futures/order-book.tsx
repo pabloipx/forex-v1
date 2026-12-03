@@ -55,6 +55,8 @@ function rawDecimals(levels: BookLevel[], fallback: number) {
 
 function fmtQty(q: number) {
   if (q <= 0) return "--"
+  // Moedas de preço minúsculo (PEPE, SHIB…) negociam bilhões de unidades: 1.43B cabe na coluna.
+  if (q >= 1_000_000) return Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(q)
   return q >= 1000 ? q.toLocaleString("en-US", { maximumFractionDigits: 0 }) : q.toFixed(q < 1 ? 4 : 3)
 }
 
@@ -79,7 +81,7 @@ const BookRow = memo(function BookRow({ price, qty, total, side, max, decimals, 
       type="button"
       disabled={empty}
       onClick={() => onPriceClick(price)}
-      className="relative grid h-5 w-full shrink-0 grid-cols-3 items-center overflow-hidden px-3 text-right font-mono text-xs tabular-nums hover:bg-term-line/50 disabled:pointer-events-none"
+      className="relative grid h-5 w-full shrink-0 grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 items-center overflow-hidden px-3 text-right font-mono text-xs tabular-nums hover:bg-term-line/50 disabled:pointer-events-none"
     >
       <span
         aria-hidden="true"
@@ -216,7 +218,7 @@ function Book({ market, feed, onPriceClick }: OrderBookProps) {
           </select>
         </label>
       </div>
-      <div className="grid grid-cols-3 px-3 pb-1 text-right text-[11px] text-term-muted">
+      <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 px-3 pb-1 text-right text-[11px] text-term-muted">
         <span className="text-left">Preço ({market.quote})</span>
         <span>Qtd ({market.category === "crypto" ? market.base : "Lotes"})</span>
         <span>Total</span>
@@ -294,7 +296,7 @@ function Book({ market, feed, onPriceClick }: OrderBookProps) {
 function Trades({ market, feed, onPriceClick }: OrderBookProps) {
   return (
     <div className="flex h-full flex-col">
-      <div className="grid grid-cols-3 px-3 py-2 text-right text-[11px] text-term-muted">
+      <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 px-3 py-2 text-right text-[11px] text-term-muted">
         <span className="text-left">Preço ({market.quote})</span>
         <span>Qtd</span>
         <span>Hora</span>
@@ -305,7 +307,7 @@ function Trades({ market, feed, onPriceClick }: OrderBookProps) {
           <li key={t.id}>
             <button
               onClick={() => onPriceClick(t.price)}
-              className="grid w-full grid-cols-3 px-3 py-[3px] text-right font-mono text-xs hover:bg-term-line/50"
+              className="grid w-full grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 px-3 py-[3px] text-right font-mono text-xs hover:bg-term-line/50"
             >
               <span className={cn("text-left", t.side === "buy" ? "text-long" : "text-short")}>
                 {formatPrice(t.price, market.priceDecimals)}

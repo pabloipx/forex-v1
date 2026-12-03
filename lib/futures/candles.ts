@@ -1,4 +1,4 @@
-import type { FuturesMarket } from "./markets"
+import { okxInstId, type FuturesMarket } from "./markets"
 import { getRawTickers } from "./prices"
 import { INTERVAL_SECONDS, type Candle, type ChartInterval } from "./chart-intervals"
 
@@ -22,6 +22,41 @@ async function fromBinance(market: FuturesMarket, interval: ChartInterval): Prom
     close: Number(r[4]),
     volume: Number(r[5]),
   }))
+}
+
+const OKX_BAR: Record<ChartInterval, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4Hutc", "1d": "1Dutc" }
+
+async function okxPage(market: FuturesMarket, interval: ChartInterval, after?: string) {
+  const qs = new URLSearchParams({ instId: okxInstId(market), bar: OKX_BAR[interval], limit: after ? "100" : "300" })
+  if (after) qs.set("after", after)
+  const res = await fetch(`https://www.okx.com/api/v5/market/${after ? "history-candles" : "candles"}?${qs}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!res.ok) throw new Error(`okx ${res.status}`)
+  return ((await res.json())?.data ?? []) as string[][]
+}
+
+// A OKX entrega no máximo 300 velas por chamada (mais recentes primeiro); duas páginas extras
+// do histórico completam ~500, como nos outros mercados.
+async function fromOkx(market: FuturesMarket, interval: ChartInterval): Promise<Candle[]> {
+  let rows = await okxPage(market, interval)
+  for (let i = 0; i < 2 && rows.length >= 300 + i * 100; i++) {
+    const older = await okxPage(market, interval, rows.at(-1)![0]).catch(() => [])
+    if (older.length === 0) break
+    rows = rows.concat(older)
+  }
+  return rows
+    .map((r) => ({
+      time: Math.floor(Number(r[0]) / 1000),
+      open: Number(r[1]),
+      high: Number(r[2]),
+      low: Number(r[3]),
+      close: Number(r[4]),
+      volume: Number(r[6]),
+    }))
+    .reverse()
+    .slice(-500)
 }
 
 const YAHOO: Record<ChartInterval, { interval: string; range: string; group: number }> = {
@@ -88,14 +123,19 @@ export async function getCandles(market: FuturesMarket, interval: ChartInterval)
   if (hit && Date.now() - hit.at < TTL_MS) return hit.data
 
   const [raw, tickers] = await Promise.all([
-    market.source === "binance" ? fromBinance(market, interval) : fromYahoo(market, interval),
+    market.source === "binance"
+      ? fromBinance(market, interval)
+      : market.source === "okx"
+        ? fromOkx(market, interval)
+        : fromYahoo(market, interval),
     getRawTickers().catch(() => ({}) as Record<string, { price: number }>),
   ])
 
   let data = raw
   const enginePrice = tickers[market.symbol]?.price
   const lastClose = raw.at(-1)?.close
-  if (market.source !== "binance" && enginePrice && lastClose) {
+  // Só forex/metais precisam de ajuste: o histórico deles vem de outra fonte (Yahoo).
+  if (market.source === "tradingview" && enginePrice && lastClose) {
     const ratio = enginePrice / lastClose
     const round = (v: number) => Number((v * ratio).toFixed(market.priceDecimals))
     data = raw.map((c) => ({ ...c, open: round(c.open), high: round(c.high), low: round(c.low), close: round(c.close) }))

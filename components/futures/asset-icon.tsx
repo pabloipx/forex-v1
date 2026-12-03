@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils"
 import type { FuturesMarket } from "@/lib/futures/markets"
 
 const CRYPTO_CDN = "https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color"
+// Cobre todo o catálogo de perpétuos da OKX (o repositório acima só tem moedas mais antigas).
+const OKX_ICON_CDN = "https://static.okx.com/cdn/oksupport/asset/currency/icon"
 const FLAG_CDN = "https://flagcdn.com"
 
 const CURRENCY_FLAG: Record<string, string> = {
@@ -69,7 +71,11 @@ function AssetIconBase({ market, size = 28 }: { market: FuturesMarket; size?: nu
     return (
       <span className="inline-flex shrink-0" style={box}>
         <RoundImage
-          src={`${CRYPTO_CDN}/${market.base.toLowerCase()}.svg`}
+          src={
+            market.source === "okx"
+              ? `${OKX_ICON_CDN}/${market.base.toLowerCase()}.png`
+              : `${CRYPTO_CDN}/${market.base.toLowerCase()}.svg`
+          }
           alt=""
           size={size}
           fallback={market.base.slice(0, 3)}

@@ -15,20 +15,17 @@ const fetcher = async (url: string) => {
 
 type TickersResponse = { tickers: Record<string, Ticker>; derivatives?: Record<string, DerivativesInfo> }
 
-function useTickersResponse() {
-  const { data } = useSWR<TickersResponse>("/api/futures/tickers", fetcher, {
+/**
+ * Preços de todos os mercados + derivativos (funding/marcação) só dos símbolos em `focus`
+ * (mercado aberto e posições). Com centenas de mercados, mandar derivativos de todos dobrava a resposta.
+ */
+export function useTickerFeed(focus: string[]) {
+  const key = `/api/futures/tickers?d=${[...new Set(focus)].sort().join(",")}`
+  const { data } = useSWR<TickersResponse>(key, fetcher, {
     refreshInterval: 2000,
     keepPreviousData: true,
   })
-  return data
-}
-
-export function useTickers() {
-  return useTickersResponse()?.tickers ?? EMPTY_TICKERS
-}
-
-export function useDerivatives() {
-  return useTickersResponse()?.derivatives ?? EMPTY_DERIVS
+  return { tickers: data?.tickers ?? EMPTY_TICKERS, derivs: data?.derivatives ?? EMPTY_DERIVS }
 }
 
 const EMPTY_TICKERS: Record<string, Ticker> = {}

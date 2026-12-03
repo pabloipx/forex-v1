@@ -29,6 +29,7 @@ interface TickerBarProps {
 
 type SelectorTab = MarketCategory | "fav" | "launch"
 const FAV_KEY = "kb:fav-markets"
+const PAGE = 100
 
 interface LaunchesResponse {
   data: Launch[]
@@ -143,16 +144,38 @@ function MarketSelector({ market, tickers, onSelect }: Pick<TickerBarProps, "mar
   const [category, setCategory] = useState<SelectorTab>(market.category)
   const { favs, toggle } = useFavorites()
 
-  const list = useMemo(() => {
-    const q = query.trim().toUpperCase()
-    return MARKETS.filter((m) =>
+  const [limit, setLimit] = useState(PAGE)
+  const q = query.trim().toUpperCase()
+  // Ordem por volume só é recalculada ao abrir/filtrar, não a cada atualização de preço,
+  // para a lista não "pular" enquanto o cliente rola.
+  const volumeOrder = useMemo(
+    () => (open ? new Map(Object.values(tickers).map((t) => [t.symbol, t.volume || 0])) : new Map<string, number>()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, q, category],
+  )
+  const fullList = useMemo(() => {
+    const matches = MARKETS.filter((m) =>
       q
         ? m.symbol.includes(q) || m.name.toUpperCase().includes(q)
         : category === "fav"
           ? favs.includes(m.symbol)
           : m.category === category,
     )
-  }, [query, category, favs])
+    if (category !== "crypto" && !q) return matches
+    // Os 10 principais (feed Binance) ficam no topo na ordem original; o resto, por volume 24h.
+    // Os volumes vêm de bolsas diferentes, então não dá para misturar os dois grupos.
+    const rank = (m: (typeof matches)[number]) => (q && m.base === q ? 0 : m.source === "binance" ? 1 : 2)
+    return matches
+      .map((m, i) => ({ m, i, r: rank(m), v: volumeOrder.get(m.symbol) ?? 0 }))
+      .sort((a, b) => a.r - b.r || (a.r === 2 ? b.v - a.v : 0) || a.i - b.i)
+      .map((x) => x.m)
+  }, [q, category, favs, volumeOrder])
+  const list = fullList.slice(0, limit)
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const m of MARKETS) c[m.category] = (c[m.category] ?? 0) + 1
+    return c
+  }, [])
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -187,7 +210,10 @@ function MarketSelector({ market, tickers, onSelect }: Pick<TickerBarProps, "mar
             <input
               autoFocus
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setLimit(PAGE)
+              }}
               placeholder="Buscar"
               className="w-full bg-transparent text-sm outline-none placeholder:text-term-muted"
             />
@@ -211,13 +237,17 @@ function MarketSelector({ market, tickers, onSelect }: Pick<TickerBarProps, "mar
                   key={c}
                   role="tab"
                   aria-selected={category === c}
-                  onClick={() => setCategory(c)}
+                  onClick={() => {
+                    setCategory(c)
+                    setLimit(PAGE)
+                  }}
                   className={cn(
                     "border-b-2 pb-1 font-medium",
                     category === c ? "border-primary text-term-text" : "border-transparent text-term-muted",
                   )}
                 >
                   {CATEGORY_LABELS[c]}
+                  {counts[c] > 20 && <span className="ml-1 text-[11px] text-term-muted">{counts[c]}</span>}
                 </button>
               ))}
               <button
@@ -295,6 +325,16 @@ function MarketSelector({ market, tickers, onSelect }: Pick<TickerBarProps, "mar
               </li>
             )
           })}
+          {fullList.length > list.length && (
+            <li className="px-3 pt-2">
+              <button
+                onClick={() => setLimit((n) => n + PAGE)}
+                className="h-9 w-full rounded-md border border-term-line text-xs font-medium text-term-muted hover:bg-term-line/60 hover:text-term-text"
+              >
+                {`Mostrar mais (${fullList.length - list.length} restantes)`}
+              </button>
+            </li>
+          )}
         </ul>
         </>
         )}

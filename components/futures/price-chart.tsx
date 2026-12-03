@@ -449,7 +449,7 @@ function PriceChartImpl({
   }, [style])
 
   useEffect(() => {
-    volumeRef.current?.applyOptions({ visible: showVolume && market.source === "binance" })
+    volumeRef.current?.applyOptions({ visible: showVolume && market.source !== "tradingview" })
   }, [showVolume, market.source])
 
   // Ticks do motor chegam varias vezes por segundo: agrupa em um update por frame.
@@ -727,7 +727,7 @@ function PriceChartImpl({
               <ChartLine className="size-4" strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
-          {market.source === "binance" && (
+          {market.source !== "tradingview" && (
             <button title="Volume" aria-label="Volume" aria-pressed={showVolume} onClick={() => setShowVolume((v) => !v)} className={iconBtn(showVolume)}>
               <ChartColumn className="size-4" strokeWidth={1.5} aria-hidden="true" />
             </button>

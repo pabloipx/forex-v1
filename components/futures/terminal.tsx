@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Maximize2, Minimize2 } from "lucide-react"
 import { flushSync } from "react-dom"
 import { TERM_THEME_COOKIE, type TermTheme } from "@/lib/futures/term-theme"
@@ -9,7 +9,7 @@ import { Toaster, toast } from "sonner"
 import { MARKET_MAP, quoteToUsd, roundToStep, unrealizedPnl } from "@/lib/futures/markets"
 import type { AccountMode, FuturesState } from "@/lib/futures/types"
 import type { AutoTradeSettings, AutoTradeSignal, AutoTradeStatus } from "@/lib/futures/auto-trading"
-import { futuresApi, useDerivatives, useFuturesState, useTickers, useTradingPrefs } from "@/hooks/use-futures"
+import { futuresApi, useFuturesState, useTickerFeed, useTradingPrefs } from "@/hooks/use-futures"
 import { useMarketFeed } from "@/hooks/use-market-feed"
 import { useTradeNotifications } from "@/hooks/use-trade-notifications"
 import { cn } from "@/lib/utils"
@@ -40,8 +40,8 @@ const currentDayKey = () => {
 
 function accountEquity(
   state: FuturesState | undefined,
-  tickers: ReturnType<typeof useTickers>,
-  derivs: ReturnType<typeof useDerivatives>,
+  tickers: ReturnType<typeof useTickerFeed>["tickers"],
+  derivs: ReturnType<typeof useTickerFeed>["derivs"],
 ) {
   if (!state) return 0
   const positionEquity = state.positions.reduce((sum, p) => {
@@ -149,9 +149,9 @@ export function FuturesTerminal({ symbol, initialTheme }: { symbol: string; init
     </button>
   )
 
-  const tickers = useTickers()
-  const derivs = useDerivatives()
   const { state, refresh } = useFuturesState(account)
+  const focusSymbols = useMemo(() => [symbol, ...(state?.positions.map((p) => p.symbol) ?? [])], [symbol, state?.positions])
+  const { tickers, derivs } = useTickerFeed(focusSymbols)
   useTradeNotifications(state, derivs)
 
   const stopAutoBot = useCallback((message?: string) => {
