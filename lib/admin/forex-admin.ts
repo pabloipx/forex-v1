@@ -364,6 +364,15 @@ export async function updateUserProfile(userId: string, patch: ProfilePatch) {
   if (error) throw new TradingError("Não foi possível salvar os dados do usuário", 500)
 }
 
+/** Limite máximo por saque do cliente (USD). null remove o limite individual. */
+export async function setWithdrawLimit(userId: string, limit: number | null) {
+  if (testMode()) throw new TradingError("Limite de saque exige o banco de dados configurado")
+  const value = limit == null ? null : Math.round(limit * 100) / 100
+  const { error } = await db().from("profiles").update({ withdraw_limit_usd: value }).eq("id", userId)
+  if (error) throw new TradingError("Não foi possível salvar o limite de saque", 500)
+  return value
+}
+
 export async function listAdjustments(): Promise<AdminAdjustment[]> {
   if (testMode()) return g.__fxTestAdjustments ?? []
   const { data } = await db().from("balance_adjustments").select("*").order("created_at", { ascending: false }).limit(100)

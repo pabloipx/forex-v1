@@ -97,7 +97,11 @@ export default function WithdrawPage() {
 
       const [{ data: bal }, { data: prof }] = await Promise.all([
         supabase.from("user_balances").select("balance_real").eq("user_id", user.id).maybeSingle(),
-        supabase.from("profiles").select(`${PROFILE_COLUMNS}, kyc_status, is_verified`).eq("id", user.id).maybeSingle(),
+        supabase
+          .from("profiles")
+          .select(`${PROFILE_COLUMNS}, kyc_status, is_verified, withdraw_limit_usd`)
+          .eq("id", user.id)
+          .maybeSingle(),
       ])
       if (cancelled) return
       setBalance(Number(bal?.balance_real ?? 0))
@@ -143,6 +147,8 @@ export default function WithdrawPage() {
   const kycOk = kycStatus === "approved" || isVerified
   const depositLocked = depositRollover?.lockedAmount ?? 0
   const available = Math.max(0, balance - bonusLocked - depositLocked)
+  const userLimit = Number((profile as { withdraw_limit_usd?: number | null } | null)?.withdraw_limit_usd ?? 0) || null
+  const maxPerRequest = userLimit != null ? Math.min(available, userLimit) : available
   const blocked = !completion.complete || !kycOk
 
   const parsed = useMemo(() => (amount ? Number.parseFloat(amount.replace(/\./g, "").replace(",", ".")) : 0), [amount])
@@ -156,11 +162,12 @@ export default function WithdrawPage() {
     if (!parsed) return null
     if (parsed < MIN_WITHDRAWAL) return `Valor mínimo para saque é US$ ${brl(MIN_WITHDRAWAL)}`
     if (parsed > available) return `Saldo disponível para saque: US$ ${brl(available)}`
+    if (userLimit != null && parsed > userLimit) return `Seu limite de saque é de US$ ${brl(userLimit)} por solicitação`
     return null
   })()
 
   const destinationOk = method === "pix" ? pixKey.trim().length > 0 : /^0x[a-fA-F0-9]{40}$/.test(wallet.trim())
-  const canSubmit = !blocked && !submitting && parsed >= MIN_WITHDRAWAL && parsed <= available && destinationOk
+  const canSubmit = !blocked && !submitting && parsed >= MIN_WITHDRAWAL && parsed <= maxPerRequest && destinationOk
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -279,10 +286,10 @@ export default function WithdrawPage() {
                   <span>Valor</span>
                   <button
                     type="button"
-                    onClick={() => setAmount(brl(Math.floor(available * 100) / 100))}
+                    onClick={() => setAmount(brl(Math.floor(maxPerRequest * 100) / 100))}
                     className="font-medium text-primary hover:underline"
                   >
-                    {`Máx. US$ ${brl(available)}`}
+                    {`Máx. US$ ${brl(maxPerRequest)}`}
                   </button>
                 </label>
                 <div className="relative">
@@ -299,14 +306,17 @@ export default function WithdrawPage() {
                   />
                 </div>
                 <p id="amount-hint" className={cn("text-xs", validationError ? "text-short" : "text-term-muted")}>
-                  {validationError ?? `Mínimo US$ ${brl(MIN_WITHDRAWAL)}`}
+                  {validationError ??
+                    (userLimit != null
+                      ? `Mínimo US$ ${brl(MIN_WITHDRAWAL)} · Limite por saque US$ ${brl(userLimit)}`
+                      : `Mínimo US$ ${brl(MIN_WITHDRAWAL)}`)}
                 </p>
                 <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
                   {QUICK_AMOUNTS.map((v) => (
                     <button
                       key={v}
                       type="button"
-                      disabled={v > available}
+                      disabled={v > maxPerRequest}
                       onClick={() => setAmount(brl(v))}
                       className="h-8 rounded border border-term-line bg-term-bg font-mono text-xs text-term-muted transition-colors hover:border-primary hover:text-term-text disabled:opacity-30"
                     >

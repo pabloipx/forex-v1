@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import useSWR from "swr"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { SmallButton, inputCls } from "./ui"
@@ -122,6 +123,87 @@ function BalanceEditor({ userId, balances, onSaved }: { userId: string; balances
   )
 }
 
+function WithdrawLimitEditor({ userId, current, onSaved }: { userId: string; current: number | null; onSaved: () => void }) {
+  const [value, setValue] = useState(current != null ? String(current) : "")
+  const [busy, setBusy] = useState(false)
+  const parsed = Number(value.replace(",", "."))
+  const valid = value.trim() !== "" && Number.isFinite(parsed) && parsed > 0
+  const changed = valid ? parsed !== current : false
+  const { data: limits } = useSWR<{ min_withdraw_usd?: number }>("/api/settings/deposit-methods", (u: string) =>
+    fetch(u).then((r) => r.json()),
+  )
+  const globalMin = limits?.min_withdraw_usd ?? null
+  const belowMin = valid && globalMin != null && parsed < globalMin
+
+  const save = async (limit: number | null) => {
+    setBusy(true)
+    try {
+      await adminAction({ action: "set_withdraw_limit", userId, limit })
+      toast.success(limit == null ? "Limite de saque removido" : `Limite de saque definido em ${usd(limit)} por saque`)
+      if (limit == null) setValue("")
+      onSaved()
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (valid && changed) save(parsed)
+      }}
+      className="flex flex-col gap-4 rounded-xl border border-term-line bg-term-bg p-4"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="text-sm font-semibold">Limite de saque</h3>
+          <p className="text-xs leading-relaxed text-term-muted">
+            Valor máximo que este cliente pode pedir em cada saque. Deixe sem limite para seguir as regras gerais.
+          </p>
+        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded px-2 py-0.5 text-xs font-medium",
+            current != null ? "bg-primary/15 text-primary" : "bg-term-line/60 text-term-muted",
+          )}
+        >
+          {current != null ? `Atual: ${usd(current)}` : "Sem limite"}
+        </span>
+      </div>
+
+      <label className="flex flex-col gap-1.5">
+        <span className="text-xs text-term-muted">Máximo por saque (USD)</span>
+        <input
+          className={cn(inputCls, "h-12 text-lg md:h-11 md:text-lg")}
+          inputMode="decimal"
+          placeholder="Sem limite"
+          value={value}
+          onChange={(e) => setValue(e.target.value.replace(/[^\d.,]/g, ""))}
+        />
+      </label>
+      {belowMin && (
+        <p className="text-xs leading-relaxed text-short" role="status">
+          {`Abaixo do saque mínimo geral (${usd(globalMin!)}): com esse limite o cliente não consegue sacar.`}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {current != null && (
+          <SmallButton tone="muted" onClick={() => save(null)} disabled={busy}>
+            Remover limite
+          </SmallButton>
+        )}
+        <SmallButton type="submit" tone="accent" disabled={busy || !valid || !changed}>
+          {busy ? "Salvando..." : "Salvar limite"}
+        </SmallButton>
+      </div>
+    </form>
+  )
+}
+
 function ProfileEditor({ userId, profile, onSaved }: { userId: string; profile: Profile; onSaved: () => void }) {
   const initial = Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, str(profile[f.key]).slice(0, f.type === "date" ? 10 : undefined)]))
   const [form, setForm] = useState<Record<string, string>>(initial)
@@ -201,6 +283,12 @@ export function UserEditPanel({
   return (
     <div className="flex flex-col gap-4">
       <BalanceEditor userId={userId} balances={balances} onSaved={onSaved} />
+      <WithdrawLimitEditor
+        key={`limit-${profile.withdraw_limit_usd ?? "none"}`}
+        userId={userId}
+        current={profile.withdraw_limit_usd != null ? Number(profile.withdraw_limit_usd) : null}
+        onSaved={onSaved}
+      />
       <ProfileEditor key={JSON.stringify(profile)} userId={userId} profile={profile} onSaved={onSaved} />
     </div>
   )

@@ -100,9 +100,18 @@ export async function POST(request: NextRequest) {
 
     const { data: profileRow } = await supabase
       .from("profiles")
-      .select(`${PROFILE_COLUMNS}, kyc_status, is_verified`)
+      .select(`${PROFILE_COLUMNS}, kyc_status, is_verified, withdraw_limit_usd`)
       .eq("id", user.id)
       .maybeSingle()
+
+    // Limite individual definido pelo admin (por saque). Vale antes de qualquer outra regra de saldo.
+    const userLimit = Number((profileRow as { withdraw_limit_usd?: number | null } | null)?.withdraw_limit_usd ?? 0)
+    if (userLimit > 0 && amount > userLimit) {
+      return NextResponse.json(
+        { error: `Seu limite de saque é de US$ ${userLimit.toFixed(2)} por solicitação.`, code: "USER_LIMIT", limit: userLimit },
+        { status: 400 },
+      )
+    }
 
     const { issues } = profileCompletion(profileRow as ProfileFields | null)
     if (issues.length) {

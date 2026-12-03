@@ -23,6 +23,7 @@ import {
   setUserBlocked,
   signKycFile,
   updateUserProfile,
+  setWithdrawLimit,
   updateMarket,
 } from "@/lib/admin/forex-admin"
 import {
@@ -95,6 +96,11 @@ const actionSchema = z.discriminatedUnion("action", [
     isDemo: z.boolean(),
     balance: z.number().finite().min(0).max(10_000_000),
     note: z.string().max(200).nullish(),
+  }),
+  z.object({
+    action: z.literal("set_withdraw_limit"),
+    userId: uuid,
+    limit: z.number().finite().positive().max(10_000_000).nullable(),
   }),
   z.object({
     action: z.literal("update_profile"),
@@ -178,6 +184,8 @@ export async function POST(request: NextRequest) {
       case "update_profile":
         await updateUserProfile(a.userId, a.profile)
         return NextResponse.json({ success: true })
+      case "set_withdraw_limit":
+        return NextResponse.json({ success: true, limit: await setWithdrawLimit(a.userId, a.limit) })
       case "review_kyc":
         await reviewKyc(a.id, a.approve, a.reason ?? null)
         return NextResponse.json({ success: true })
