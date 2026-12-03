@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client"
 import { PROFILE_COLUMNS, profileCompletion, type ProfileFields } from "@/lib/profile-completeness"
 import { cn } from "@/lib/utils"
 import useSWR from "swr"
+import { WithdrawHistory } from "@/components/withdraw/withdraw-history"
 
 const QUICK_AMOUNTS = [100, 200, 500, 1000, 2000, 5000]
 const DEFAULT_MIN_WITHDRAWAL = 100
@@ -131,6 +132,13 @@ export default function WithdrawPage() {
     }
   }, [router, supabase])
 
+  // "Meus saques" (ou o link /withdraw#historico) pode ser usado antes de a página terminar de carregar;
+  // o histórico só existe depois do carregamento, então a rolagem acontece aí.
+  useEffect(() => {
+    if (loading || window.location.hash !== "#historico") return
+    requestAnimationFrame(() => document.getElementById("historico")?.scrollIntoView({ behavior: "smooth" }))
+  }, [loading])
+
   const completion = profileCompletion(profile)
   const kycOk = kycStatus === "approved" || isVerified
   const depositLocked = depositRollover?.lockedAmount ?? 0
@@ -199,6 +207,17 @@ export default function WithdrawPage() {
         <p className="max-w-xs text-center text-sm leading-relaxed text-term-muted text-pretty">
           {`O valor cairá na sua conta em até ${withdrawalHours} horas. Redirecionando para o terminal...`}
         </p>
+        <button
+          type="button"
+          onClick={() => {
+            setSuccess(false)
+            setAmount("")
+            requestAnimationFrame(() => document.getElementById("historico")?.scrollIntoView({ behavior: "smooth" }))
+          }}
+          className="h-10 rounded border border-term-line px-4 text-sm font-medium text-term-text hover:bg-term-panel"
+        >
+          Ver histórico de saques
+        </button>
       </main>
     )
   }
@@ -214,7 +233,20 @@ export default function WithdrawPage() {
           <ArrowLeft className="size-4" aria-hidden="true" />
         </Link>
         <h1 className="text-sm font-semibold">Sacar</h1>
-        <span className="ml-auto flex items-center gap-1.5 text-xs text-term-muted">
+        <a
+          href="#historico"
+          onClick={(e) => {
+            const el = document.getElementById("historico")
+            if (!el) return
+            e.preventDefault()
+            window.history.replaceState(null, "", "#historico")
+            el.scrollIntoView({ behavior: "smooth" })
+          }}
+          className="ml-auto rounded border border-term-line px-2.5 py-1 text-xs font-medium text-term-text hover:bg-term-bg"
+        >
+          Meus saques
+        </a>
+        <span className="hidden items-center gap-1.5 text-xs text-term-muted sm:flex">
           <ShieldCheck className="size-3.5 text-long" aria-hidden="true" />
           Transferência protegida
         </span>
@@ -415,10 +447,12 @@ export default function WithdrawPage() {
             <section className={cn(panel, "flex items-start gap-3 p-4")}>
               <Clock className="mt-0.5 size-4 shrink-0 text-term-muted" aria-hidden="true" />
               <p className="text-xs leading-relaxed text-term-muted">
-                {`Prazo de até ${withdrawalHours} horas úteis. Enquanto pendente, o valor fica reservado e é devolvido se o saque for recusado.`}
+                {`Prazo de até ${withdrawalHours} horas úteis. Enquanto pendente, o valor fica reservado e é devolvido se o saque for recusado ou cancelado.`}
               </p>
             </section>
           </aside>
+
+          <WithdrawHistory className="md:col-span-2" onRefund={setBalance} />
         </main>
       )}
     </div>
