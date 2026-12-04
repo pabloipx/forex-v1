@@ -16,6 +16,21 @@ import { GrokSettingsDialog } from "./grok-settings"
 import type { GrokSettings, GrokSnapshot } from "./types"
 import { pair, signedUsd, usd } from "./types"
 
+/** Logo do Grok Bot: mascote branco dentro de um quadrado escuro arredondado (como no app original). */
+function GrokLogo({ size }: { size: number }) {
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center rounded-[28%] bg-gradient-to-b from-[#2a2d33] to-gk-ink shadow-[0_4px_12px_rgba(15,23,42,0.25)]"
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <span className="relative overflow-hidden rounded-full" style={{ width: size * 0.74, height: size * 0.74 }}>
+        <Image src="/images/grok-mascot.png" alt="" fill sizes={`${size}px`} className="scale-[1.42] object-cover" />
+      </span>
+    </span>
+  )
+}
+
 class AuthError extends Error {}
 const fetcher = async (url: string): Promise<GrokSnapshot> => {
   const res = await fetch(url, { cache: "no-store" })
@@ -97,7 +112,7 @@ export function GrokDesk() {
   if (error instanceof AuthError) {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-gk-bg px-4 text-center text-gk-ink">
-        <Image src="/images/iagrok-bot.png" alt="" width={88} height={88} className="rounded-full" />
+        <GrokLogo size={88} />
         <h1 className="text-xl font-bold">Grok Bot Trading Desk</h1>
         <p className="max-w-sm text-sm leading-relaxed text-gk-muted">Entre na sua conta para configurar e ligar o robô.</p>
         <Link href="/auth/login?next=/iagrok" className="h-11 rounded-xl bg-gk-ink px-6 text-sm font-bold leading-[2.75rem] text-gk-card">
@@ -121,7 +136,7 @@ export function GrokDesk() {
               Voltar
             </Link>
             <div className="flex min-w-0 items-center gap-3">
-              <Image src="/images/iagrok-bot.png" alt="" width={44} height={44} className="rounded-xl bg-gk-ink" />
+              <GrokLogo size={48} />
               <div className="flex min-w-0 flex-col">
                 <h1 className="text-lg font-extrabold leading-tight tracking-tight md:text-2xl">
                   Grok Bot <span className="text-gk-blue">Trading Desk</span>
