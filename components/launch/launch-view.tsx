@@ -86,7 +86,7 @@ export function LaunchView({ symbol, initialTheme }: { symbol: string; initialTh
       <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-term-line bg-term-panel px-2">
         <Link
           href="/futures"
-          aria-label="Voltar ao terminal"
+          aria-label="Voltar"
           className="flex size-11 items-center justify-center rounded-md text-term-muted hover:text-term-text"
         >
           <ArrowLeft className="size-5" aria-hidden="true" />

@@ -10,7 +10,7 @@ export function RotateDevice() {
       <div className="flex flex-col gap-2">
         <h2 className="text-lg font-bold text-term-text text-balance">Gire o celular</h2>
         <p className="text-sm leading-relaxed text-term-muted text-pretty">
-          O terminal de negociação funciona no modo paisagem. Vire o aparelho de lado para ver gráfico, livro de ofertas e
+          A tela de negociação funciona no modo paisagem. Vire o aparelho de lado para ver gráfico, livro de ofertas e
           painel de ordens.
         </p>
       </div>

@@ -336,7 +336,7 @@ function LaunchForm({ initial, onDone }: { initial: Draft; onDone: () => void })
       <label className="flex items-center justify-between gap-3 rounded-md border border-term-line px-3 py-2.5 text-sm">
         <span className="flex flex-col">
           Visível para clientes
-          <span className="text-[11px] text-term-muted">Mostra a moeda na aba Lançamentos do terminal</span>
+          <span className="text-[11px] text-term-muted">Mostra a moeda na aba Lançamentos da negociação</span>
         </span>
         <Switch checked={d.visible} onCheckedChange={(v) => set("visible", v)} aria-label="Visível para clientes" />
       </label>

@@ -221,7 +221,7 @@ export function PositionsHistory() {
             <BarChart3 className="size-8 text-term-muted" aria-hidden="true" />
             <p className="text-sm font-medium">Nenhuma posição nesta conta ainda</p>
             <Link href="/futures" className="text-sm font-medium text-primary hover:underline">
-              Abrir o terminal
+              Começar a negociar
             </Link>
           </div>
         ) : (

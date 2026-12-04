@@ -116,7 +116,7 @@ export function SettingsView({ initialTheme, profile }: { initialTheme: TermThem
               <ToggleRow
                 icon={Moon}
                 label="Modo escuro"
-                hint="Aplica ao terminal de negociação"
+                hint="Aplica à tela de negociação"
                 checked={theme === "dark"}
                 onCheckedChange={toggleTheme}
               />

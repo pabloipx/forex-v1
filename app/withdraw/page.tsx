@@ -212,7 +212,7 @@ export default function WithdrawPage() {
         </div>
         <h1 className="text-lg font-semibold">Saque solicitado</h1>
         <p className="max-w-xs text-center text-sm leading-relaxed text-term-muted text-pretty">
-          {`O valor cairá na sua conta em até ${withdrawalHours} horas. Redirecionando para o terminal...`}
+          {`O valor cairá na sua conta em até ${withdrawalHours} horas. Redirecionando...`}
         </p>
         <button
           type="button"
@@ -234,7 +234,7 @@ export default function WithdrawPage() {
       <header className="sticky top-0 z-10 flex h-12 items-center gap-3 border-b border-term-line bg-term-panel px-3 md:px-6">
         <Link
           href="/futures"
-          aria-label="Voltar ao terminal"
+          aria-label="Voltar"
           className="flex size-8 items-center justify-center rounded text-term-muted hover:bg-term-bg hover:text-term-text"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />

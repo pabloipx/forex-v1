@@ -113,7 +113,7 @@ function SidebarBody({ section, onSelect, onLogout }: { section: SectionId; onSe
           className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm text-term-muted hover:bg-term-line/50 hover:text-term-text md:py-2"
         >
           <ExternalLink className="size-4" aria-hidden="true" />
-          Abrir terminal
+          Abrir negociação
         </Link>
         <button
           onClick={onLogout}
