@@ -113,7 +113,7 @@ export function LaunchView({ symbol, initialTheme }: { symbol: string; initialTh
         <div className="flex flex-col items-center gap-4 px-4 py-16 text-center">
           <p className="text-sm text-term-muted">{error.message}</p>
           <Link href="/futures" className="text-sm font-medium text-primary">
-            Voltar ao terminal
+            Voltar
           </Link>
         </div>
       )}

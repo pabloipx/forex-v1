@@ -730,6 +730,91 @@ export async function sweep(userId?: string) {
   return { processed }
 }
 
+/**
+ * Histórico completo de posições para a página Transações: abertas + fechadas paginadas por data
+ * de fechamento (cursor `before`), com o resumo de todas as fechadas da conta.
+ */
+export async function listPositionHistory(userId: string, isDemo: boolean, before?: string, limit = 30) {
+  if (isTestUser(userId)) {
+    const s = await testEngine.loadState(isDemo)
+    const closed = s.closedPositions
+    return {
+      open: s.positions,
+      closed,
+      hasMore: false,
+      summary: {
+        count: closed.length,
+        wins: closed.filter((p) => p.realized_pnl > 0).length,
+        pnl: closed.reduce((sum, p) => sum + p.realized_pnl, 0),
+      },
+    }
+  }
+  const admin = createAdminClient()
+  let closedQuery = admin
+    .from("futures_positions")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("is_demo", isDemo)
+    .neq("status", "open")
+    .order("closed_at", { ascending: false })
+    .limit(limit + 1)
+  if (before) closedQuery = closedQuery.lt("closed_at", before)
+
+  const [open, closed, all] = await Promise.all([
+    before
+      ? Promise.resolve({ data: [] as Record<string, unknown>[] })
+      : admin
+          .from("futures_positions")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("is_demo", isDemo)
+          .eq("status", "open")
+          .order("opened_at", { ascending: false }),
+    closedQuery,
+    before
+      ? Promise.resolve({ data: null })
+      : admin
+          .from("futures_positions")
+          .select("realized_pnl")
+          .eq("user_id", userId)
+          .eq("is_demo", isDemo)
+          .neq("status", "open")
+          .limit(10000),
+  ])
+
+  const rows = (closed.data ?? []).map(normalizePosition).slice(0, limit + 1)
+  // Ao fechar, a posição fica com qty/margem zeradas; o tamanho real vem das execuções de abertura.
+  const ids = rows.map((p) => p.id)
+  const opened: Record<string, number> = {}
+  if (ids.length) {
+    const { data: fills } = await admin
+      .from("futures_fills")
+      .select("position_id, side, qty")
+      .eq("user_id", userId)
+      .in("position_id", ids)
+    const sideOf = new Map(rows.map((p) => [p.id, p.side === "long" ? "buy" : "sell"]))
+    for (const f of fills ?? []) {
+      if (f.side === sideOf.get(f.position_id as string)) {
+        opened[f.position_id as string] = (opened[f.position_id as string] ?? 0) + Number(f.qty)
+      }
+    }
+  }
+  const withSize = rows.map((p) => {
+    const qty = p.qty > 0 ? p.qty : (opened[p.id] ?? 0)
+    const margin = p.margin > 0 ? p.margin : qty > 0 ? (qty * p.contract_size * p.entry_price) / Math.max(1, p.leverage) : 0
+    return { ...p, qty, margin }
+  })
+  const pnls = (all.data ?? []).map((r) => Number((r as { realized_pnl: unknown }).realized_pnl ?? 0))
+  return {
+    open: (open.data ?? []).map(normalizePosition),
+    closed: withSize.slice(0, limit),
+    hasMore: rows.length > limit,
+    summary: all.data
+      ? { count: pnls.length, wins: pnls.filter((v) => v > 0).length, pnl: pnls.reduce((s, v) => s + v, 0) }
+      : null,
+  }
+}
+
 export async function loadState(userId: string, isDemo: boolean) {
   if (isTestUser(userId)) return testEngine.loadState(isDemo)
   const admin = createAdminClient()
