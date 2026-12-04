@@ -3,6 +3,7 @@ import { getAllTickers, type Ticker } from "@/lib/futures/prices"
 import { ensureMarketSettings, withSpread } from "@/lib/futures/market-settings"
 import { getDerivatives, type DerivativesInfo } from "@/lib/futures/derivatives"
 import { sweep } from "@/lib/futures/engine"
+import { tickAllRunning } from "@/lib/iagrok/engine"
 
 export const dynamic = "force-dynamic"
 
@@ -21,6 +22,12 @@ function scheduleGlobalSweep() {
       await sweep()
     } catch (e) {
       console.error("[futures] varredura global falhou:", (e as Error).message)
+    }
+    try {
+      // Robôs Grok ligados seguem operando mesmo com a página do dono fechada.
+      await tickAllRunning()
+    } catch (e) {
+      console.error("[iagrok] varredura dos robôs falhou:", (e as Error).message)
     } finally {
       sweeping = false
     }
