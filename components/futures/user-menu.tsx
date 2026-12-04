@@ -10,7 +10,6 @@ import {
   History,
   LifeBuoy,
   LogOut,
-  ReceiptText,
   Settings,
   ShieldCheck,
   TrendingUp,
@@ -45,9 +44,8 @@ const accountLinks: MenuLink[] = [
 const walletLinks: MenuLink[] = [
   { href: "/deposit", label: "Depositar", icon: ArrowDownToLine },
   { href: "/withdraw", label: "Sacar", icon: ArrowUpFromLine },
-  { href: "/withdraw#historico", label: "Histórico de saques", icon: ReceiptText },
   { href: "/invest", label: "Renda Passiva", icon: TrendingUp },
-  { href: "/transactions", label: "Transações", icon: History },
+  { href: "/withdraw#historico", label: "Histórico de saques", icon: History },
 ]
 
 const itemClass =
