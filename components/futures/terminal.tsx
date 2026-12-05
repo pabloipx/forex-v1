@@ -21,6 +21,7 @@ import { OrderBookPanel } from "./order-book"
 import { OrderPanel } from "./order-panel"
 import { AccountTables } from "./account-tables"
 import { RotateDevice } from "./rotate-device"
+import { GrokAutopilot } from "@/components/iagrok/grok-autopilot"
 
 type ChartView = "candles" | "depth"
 
@@ -472,6 +473,7 @@ export function FuturesTerminal({ symbol, initialTheme }: { symbol: string; init
           />
         </aside>
       </main>
+      <GrokAutopilot enabled={!!state?.authenticated} rootRef={rootRef} />
       <Toaster theme={theme} position="top-center" richColors />
     </div>
   )
