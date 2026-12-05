@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { sweep } from "@/lib/futures/engine"
+import { tickAllRunning } from "@/lib/iagrok/engine"
 import { isSupabaseAdminConfigured } from "@/lib/supabase/env"
 
 export const dynamic = "force-dynamic"
@@ -15,7 +16,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Database not configured" }, { status: 503 })
   }
   try {
-    return NextResponse.json(await sweep())
+    const result = await sweep()
+    await tickAllRunning(50).catch((e) => console.error("[iagrok] cron falhou:", (e as Error).message))
+    return NextResponse.json(result)
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 })
   }

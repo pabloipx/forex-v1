@@ -49,7 +49,7 @@ const usd = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2,
 const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/deposit", label: "Depositar", icon: ArrowDownToLine },
   { href: "/withdraw", label: "Sacar", icon: ArrowUpFromLine },
-  { href: "/transactions", label: "Transações", icon: History },
+  { href: "/withdraw#historico", label: "Histórico de saques", icon: History },
   { href: "/profile", label: "Meu perfil", icon: User },
 ]
 

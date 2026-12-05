@@ -10,7 +10,8 @@ const CLIENT_SECRET = process.env.SUITPAY_CLIENT_SECRET?.trim() || ""
 
 // O webhook precisa apontar para o dominio canonico sem redirecionamento: o apex responde 308 para
 // o www, e nao da para contar com o provedor seguindo redirect em POST.
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://www.profittradingglobal.com").replace(/\/+$/, "")
+// profittradingglobal.com não responde mais: a SuitPay mandava a confirmação do PIX para o vazio.
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://www.kryptobit.org").replace(/\/+$/, "")
 const CALLBACK_URL = `${APP_URL}/api/webhook/suitpay`
 
 export const SUITPAY_REQUEST_PREFIX = "SP-"

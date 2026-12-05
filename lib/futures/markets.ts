@@ -1,5 +1,7 @@
+import okxCatalog from "./okx-markets.json"
+
 export type MarketCategory = "crypto" | "forex" | "metals"
-export type PriceSource = "binance" | "tradingview"
+export type PriceSource = "binance" | "okx" | "tradingview"
 
 export interface FuturesMarket {
   symbol: string
@@ -22,6 +24,10 @@ export interface FuturesMarket {
   maxLeverage: number
   /** Unidade exibida no campo de quantidade */
   qtyUnit: string
+  /** Perpétuos OKX: unidades do ativo base por contrato da OKX (livro/negócios vêm em contratos) */
+  okxCtVal?: number
+  /** Data de listagem (ms), usada para destacar novidades */
+  listedAt?: number
 }
 
 export const MAKER_FEE = 0.0002
@@ -73,6 +79,48 @@ const forex = (base: string, quote: string, name: string, priceDecimals: number)
   maxLeverage: 200,
   qtyUnit: "Lotes",
 })
+
+const COIN_NAMES: Record<string, string> = {
+  TRX: "TRON", DOT: "Polkadot", TON: "Toncoin", SHIB: "Shiba Inu", PEPE: "Pepe", SUI: "Sui", NEAR: "NEAR",
+  APT: "Aptos", ARB: "Arbitrum", OP: "Optimism", ATOM: "Cosmos", FIL: "Filecoin", ETC: "Ethereum Classic",
+  BCH: "Bitcoin Cash", UNI: "Uniswap", AAVE: "Aave", INJ: "Injective", TIA: "Celestia", SEI: "Sei",
+  WLD: "Worldcoin", HBAR: "Hedera", ICP: "Internet Computer", XLM: "Stellar", ALGO: "Algorand", MKR: "Maker",
+  RNDR: "Render", RENDER: "Render", FET: "Fetch.ai", WIF: "dogwifhat", BONK: "Bonk", FLOKI: "Floki",
+  JUP: "Jupiter", PYTH: "Pyth", ENA: "Ethena", ONDO: "Ondo", TRUMP: "Official Trump", HYPE: "Hyperliquid",
+  XAU: "Ouro tokenizado", XAUT: "Tether Gold", PAXG: "PAX Gold", CRV: "Curve", LDO: "Lido", SAND: "The Sandbox",
+  MANA: "Decentraland", AXS: "Axie Infinity", GALA: "Gala", IMX: "Immutable", STX: "Stacks", KAS: "Kaspa",
+}
+
+const CORE_CRYPTO = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK", "AVAX", "LTC"]
+
+type OkxRow = [base: string, ctVal: number, qtyStep: number, minQty: number, maxQty: number, priceDecimals: number, maxLeverage: number, listTime: number]
+
+// Todos os perpétuos USDT ativos na OKX (catálogo equivalente ao da Bybit, que bloqueia os servidores nos EUA).
+// Os 10 principais continuam com a configuração e o feed da Binance acima.
+const OKX_MARKETS: FuturesMarket[] = (okxCatalog as OkxRow[])
+  .filter(([base]) => !CORE_CRYPTO.includes(base))
+  .map(([base, ctVal, qtyStep, minQty, maxQty, priceDecimals, maxLeverage, listTime]) => ({
+    symbol: `${base}USDT`,
+    name: COIN_NAMES[base] ?? base,
+    category: "crypto",
+    base,
+    quote: "USDT",
+    source: "okx",
+    tvChart: `OKX:${base}USDT.P`,
+    contractSize: 1,
+    qtyStep,
+    minQty,
+    maxQty,
+    priceDecimals,
+    qtyDecimals: Math.max(0, -Math.floor(Math.log10(qtyStep))),
+    maxLeverage,
+    qtyUnit: base,
+    okxCtVal: ctVal,
+    listedAt: listTime,
+  }))
+
+/** Id do perpétuo na OKX (preço, livro e histórico de qualquer cripto). */
+export const okxInstId = (m: Pick<FuturesMarket, "base">) => `${m.base}-USDT-SWAP`
 
 export const MARKETS: FuturesMarket[] = [
   crypto("BTC", "Bitcoin", 0.001, 1, 100),
@@ -128,6 +176,7 @@ export const MARKETS: FuturesMarket[] = [
     maxLeverage: 100,
     qtyUnit: "Lotes",
   },
+  ...OKX_MARKETS,
 ]
 
 export const MARKET_MAP: Record<string, FuturesMarket> = Object.fromEntries(MARKETS.map((m) => [m.symbol, m]))

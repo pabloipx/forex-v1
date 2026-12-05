@@ -193,7 +193,7 @@ export function AutoTradeDialog({
           )}
 
           <div className="rounded-md border border-term-line bg-term-bg p-3 text-xs leading-relaxed text-term-muted">
-            A meta diária é apenas um limite para parar novas entradas, não uma previsão nem promessa de rendimento. O stop e o take profit são enviados junto com cada ordem. A automação funciona enquanto esta tela do terminal estiver aberta; posições abertas mantêm seus stops mesmo se você parar o bot.
+            A meta diária é apenas um limite para parar novas entradas, não uma previsão nem promessa de rendimento. O stop e o take profit são enviados junto com cada ordem. A automação funciona enquanto esta tela de negociação estiver aberta; posições abertas mantêm seus stops mesmo se você parar o bot.
           </div>
 
           {initialSettings && (

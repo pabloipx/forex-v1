@@ -1,4 +1,4 @@
-import { MARKETS, type FuturesMarket } from "./markets"
+import { MARKETS, okxInstId, type FuturesMarket } from "./markets"
 
 export interface Ticker {
   symbol: string
@@ -41,28 +41,36 @@ async function fetchBinance(markets: FuturesMarket[]): Promise<Ticker[]> {
   }))
 }
 
-async function fetchOkx(market: FuturesMarket): Promise<Ticker | null> {
-  const res = await fetch(`https://www.okx.com/api/v5/market/ticker?instId=${market.base}-USDT-SWAP`, {
+/** Todos os perpétuos USDT da OKX numa única chamada. */
+async function fetchOkxAll(markets: FuturesMarket[]): Promise<Ticker[]> {
+  if (markets.length === 0) return []
+  const res = await fetch("https://www.okx.com/api/v5/market/tickers?instType=SWAP", {
     cache: "no-store",
     signal: AbortSignal.timeout(4000),
   })
-  if (!res.ok) return null
+  if (!res.ok) throw new Error(`okx ${res.status}`)
   const json = await res.json()
-  const d = json?.data?.[0]
-  if (!d) return null
-  const price = Number(d.last)
-  const open = Number(d.open24h)
-  return {
-    symbol: market.symbol,
-    price,
-    bid: Number(d.bidPx),
-    ask: Number(d.askPx),
-    changePercent: open ? ((price - open) / open) * 100 : 0,
-    high: Number(d.high24h),
-    low: Number(d.low24h),
-    volume: Number(d.volCcy24h) * price,
-    updatedAt: Date.now(),
+  const wanted = new Map(markets.map((m) => [okxInstId(m), m.symbol]))
+  const out: Ticker[] = []
+  for (const d of json?.data ?? []) {
+    const symbol = wanted.get(d.instId)
+    const price = Number(d.last)
+    if (!symbol || !(price > 0)) continue
+    const open = Number(d.open24h)
+    out.push({
+      symbol,
+      price,
+      bid: Number(d.bidPx) || price,
+      ask: Number(d.askPx) || price,
+      changePercent: open ? ((price - open) / open) * 100 : 0,
+      high: Number(d.high24h),
+      low: Number(d.low24h),
+      // volCcy24h vem na moeda base; convertido para USDT.
+      volume: Number(d.volCcy24h) * price,
+      updatedAt: Date.now(),
+    })
   }
+  return out
 }
 
 async function fetchTradingView(markets: FuturesMarket[], scanMarket: "forex" | "cfd"): Promise<Ticker[]> {
@@ -104,24 +112,28 @@ async function fetchTradingView(markets: FuturesMarket[], scanMarket: "forex" | 
 
 async function loadAll(): Promise<Record<string, Ticker>> {
   const binanceMarkets = MARKETS.filter((m) => m.source === "binance")
-  const [binance, fx, cfd] = await Promise.allSettled([
+  const okxMarkets = MARKETS.filter((m) => m.source === "okx")
+  const [binance, okx, fx, cfd] = await Promise.allSettled([
     fetchBinance(binanceMarkets),
+    // A mesma chamada da OKX também cobre os mercados da Binance caso ela esteja fora.
+    fetchOkxAll([...okxMarkets, ...binanceMarkets]),
     fetchTradingView(MARKETS, "forex"),
     fetchTradingView(MARKETS, "cfd"),
   ])
 
   const data: Record<string, Ticker> = { ...(cache?.data ?? {}) }
+  const binanceSymbols = new Set(binanceMarkets.map((m) => m.symbol))
+  if (okx.status === "fulfilled") {
+    for (const t of okx.value) {
+      if (!binanceSymbols.has(t.symbol) || binance.status === "rejected") data[t.symbol] = t
+    }
+  }
   const put = (r: PromiseSettledResult<Ticker[]>) => {
     if (r.status === "fulfilled") for (const t of r.value) data[t.symbol] = t
   }
   put(binance)
   put(fx)
   put(cfd)
-
-  if (binance.status === "rejected") {
-    const fallback = await Promise.allSettled(binanceMarkets.map(fetchOkx))
-    for (const r of fallback) if (r.status === "fulfilled" && r.value) data[r.value.symbol] = r.value
-  }
   return data
 }
 

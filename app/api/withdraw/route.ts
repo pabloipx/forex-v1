@@ -17,6 +17,41 @@ import { getWithdrawMinUsd } from "@/lib/fx"
  * Agora o debito acontece UMA unica vez, aqui. A aprovacao apenas muda o status, e a rejeicao
  * devolve o valor.
  */
+export async function GET() {
+  const supabaseAuth = await createServerClient()
+  const {
+    data: { user },
+  } = await supabaseAuth.auth.getUser()
+  if (!user) return NextResponse.json({ error: "Nao autenticado" }, { status: 401 })
+
+  const { data, error } = await createAdminClient()
+    .from("withdrawals")
+    .select("id, amount, currency, method, destination, status, rejection_reason, created_at, reviewed_at")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(50)
+
+  if (error) return NextResponse.json({ error: "Erro ao carregar saques" }, { status: 500 })
+
+  // Só o necessário para o cliente reconhecer o destino; documento e nome completo não voltam.
+  const withdrawals = (data ?? []).map((w) => {
+    const d = (w.destination ?? {}) as Record<string, string | null>
+    const target = w.method === "crypto" ? d.wallet : d.pix_key
+    return {
+      id: w.id,
+      amount: Number(w.amount),
+      method: w.method,
+      label: w.method === "crypto" ? d.crypto_type || "Cripto" : "PIX",
+      target: target ? (target.length > 10 ? `${target.slice(0, 4)}…${target.slice(-4)}` : target) : null,
+      status: w.status,
+      reason: w.status === "rejected" ? w.rejection_reason : null,
+      createdAt: w.created_at,
+      reviewedAt: w.reviewed_at,
+    }
+  })
+  return NextResponse.json({ withdrawals })
+}
+
 export async function POST(request: NextRequest) {
   try {
     const supabaseAuth = await createServerClient()
@@ -65,9 +100,18 @@ export async function POST(request: NextRequest) {
 
     const { data: profileRow } = await supabase
       .from("profiles")
-      .select(`${PROFILE_COLUMNS}, kyc_status, is_verified`)
+      .select(`${PROFILE_COLUMNS}, kyc_status, is_verified, withdraw_limit_usd`)
       .eq("id", user.id)
       .maybeSingle()
+
+    // Limite individual definido pelo admin (por saque). Vale antes de qualquer outra regra de saldo.
+    const userLimit = Number((profileRow as { withdraw_limit_usd?: number | null } | null)?.withdraw_limit_usd ?? 0)
+    if (userLimit > 0 && amount > userLimit) {
+      return NextResponse.json(
+        { error: `Seu limite de saque é de US$ ${userLimit.toFixed(2)} por solicitação.`, code: "USER_LIMIT", limit: userLimit },
+        { status: 400 },
+      )
+    }
 
     const { issues } = profileCompletion(profileRow as ProfileFields | null)
     if (issues.length) {

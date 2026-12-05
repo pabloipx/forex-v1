@@ -46,7 +46,7 @@ export interface UserDetail {
 }
 
 const PROFILE_COLS =
-  "id, email, full_name, nickname, phone, document_number, birth_date, country, address_line, city, state, postal_code, occupation, trading_experience, kyc_status, is_verified, is_blocked, created_at, last_login_at"
+  "id, email, full_name, nickname, phone, document_number, birth_date, country, address_line, city, state, postal_code, occupation, trading_experience, kyc_status, is_verified, is_blocked, withdraw_limit_usd, created_at, last_login_at"
 
 const sum = (rows: { amount?: unknown; realized_pnl?: unknown }[] | null, key: "amount" | "realized_pnl") =>
   (rows ?? []).reduce((s, r) => s + Number(r[key] ?? 0), 0)

@@ -5,7 +5,7 @@ import { isSupabaseAdminConfigured } from "@/lib/supabase/env"
 // Login de teste usado enquanto o banco de dados não está configurado.
 // Assim que NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SECRET_KEY existirem, este modo é desativado
 // automaticamente e só o login real do Supabase funciona.
-export const TEST_EMAIL = "demo@localhost"
+export const TEST_EMAIL = "conta-teste@kryptobit.org"
 export const TEST_USER_ID = "00000000-0000-4000-8000-000000000001"
 export const TEST_SESSION_COOKIE = "fx_test_session"
 export const TEST_SESSION_MAX_AGE = 60 * 60 * 24 * 7

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import type { FuturesMarket } from "@/lib/futures/markets"
+import { okxInstId, type FuturesMarket } from "@/lib/futures/markets"
 import type { Ticker } from "@/hooks/use-futures"
 
 export type BookLevel = [price: number, qty: number]
@@ -168,11 +168,135 @@ export function useMarketFeed(market: FuturesMarket, polledTicker: Ticker | unde
     }
   }, [market])
 
+  // Demais perpétuos: WebSocket público da OKX (livro 5 níveis, negócios e ticker 24h).
+  useEffect(() => {
+    if (market.source !== "okx") return
+    const instId = okxInstId(market)
+    const ctVal = market.okxCtVal ?? 1
+    let ws: WebSocket | null = null
+    let closed = false
+    let failures = 0
+    let lastMessage = 0
+    let retry: ReturnType<typeof setTimeout> | undefined
+
+    const setStatus = (status: FeedStatus) => {
+      buffer.current = { ...buffer.current, status, live: status === "connected" || status === "fallback" }
+    }
+    const scheduleReconnect = () => {
+      if (closed) return
+      failures++
+      setStatus(failures >= FALLBACK_AFTER ? "fallback" : "disconnected")
+      const delay = Math.min(MAX_DELAY, BASE_DELAY * 2 ** (failures - 1)) * (0.75 + Math.random() * 0.5)
+      retry = setTimeout(connect, delay)
+    }
+    const level = (l: string[]) => [Number(l[0]), Number(l[1]) * ctVal] as BookLevel
+
+    const connect = () => {
+      if (closed) return
+      if (buffer.current.status !== "fallback") setStatus("connecting")
+      try {
+        ws = new WebSocket("wss://ws.okx.com:8443/ws/v5/public")
+      } catch {
+        scheduleReconnect()
+        return
+      }
+      ws.onopen = () => {
+        failures = 0
+        lastMessage = Date.now()
+        setStatus("connected")
+        ws?.send(
+          JSON.stringify({
+            op: "subscribe",
+            args: ["books5", "trades", "tickers"].map((channel) => ({ channel, instId })),
+          }),
+        )
+      }
+      ws.onmessage = (ev) => {
+        lastMessage = Date.now()
+        if (ev.data === "pong") return
+        let msg: { arg?: { channel?: string }; data?: unknown[] }
+        try {
+          msg = JSON.parse(ev.data)
+        } catch {
+          return
+        }
+        const channel = msg.arg?.channel
+        const rows = msg.data
+        if (!channel || !rows?.length) return
+        const b = buffer.current
+        if (channel === "books5") {
+          const d = rows[0] as { bids: string[][]; asks: string[][] }
+          buffer.current = { ...b, bids: d.bids.map(level), asks: d.asks.map(level) }
+        } else if (channel === "trades") {
+          const fresh = (rows as Array<{ tradeId: string; px: string; sz: string; side: string; ts: string }>)
+            .map((t): PublicTrade => ({
+              id: t.tradeId,
+              price: Number(t.px),
+              qty: Number(t.sz) * ctVal,
+              side: t.side === "sell" ? "sell" : "buy",
+              time: Number(t.ts),
+            }))
+            .reverse()
+          buffer.current = { ...b, last: fresh[0].price, trades: [...fresh, ...b.trades].slice(0, MAX_TRADES) }
+        } else if (channel === "tickers") {
+          const d = rows[0] as Record<string, string>
+          const price = Number(d.last)
+          const open = Number(d.open24h)
+          buffer.current = {
+            ...b,
+            ticker: {
+              symbol: market.symbol,
+              price,
+              bid: Number(d.bidPx) || price,
+              ask: Number(d.askPx) || price,
+              changePercent: open ? ((price - open) / open) * 100 : 0,
+              high: Number(d.high24h),
+              low: Number(d.low24h),
+              volume: Number(d.volCcy24h) * price,
+              updatedAt: Date.now(),
+            },
+            last: b.last ?? price,
+          }
+        }
+      }
+      ws.onclose = () => {
+        ws = null
+        scheduleReconnect()
+      }
+      ws.onerror = () => ws?.close()
+    }
+    connect()
+
+    // A OKX derruba conexões ociosas após 30s: "ping" mantém viva; sem resposta, reconecta.
+    const keepAlive = setInterval(() => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return
+      if (Date.now() - lastMessage > STALE_MS * 2) ws.close()
+      else ws.send("ping")
+    }, 20_000)
+    const onOnline = () => {
+      if (!ws) {
+        clearTimeout(retry)
+        failures = 0
+        connect()
+      }
+    }
+    window.addEventListener("online", onOnline)
+    const flush = setInterval(() => setFeed(buffer.current), 250)
+    return () => {
+      closed = true
+      clearTimeout(retry)
+      clearInterval(flush)
+      clearInterval(keepAlive)
+      window.removeEventListener("online", onOnline)
+      ws?.close()
+    }
+  }, [market])
+
   // Fallback REST: cotações do servidor (cache) quando o WebSocket cripto está fora,
   // e fonte principal para forex/metais.
   useEffect(() => {
     if (!polledTicker) return
-    if (market.source !== "binance") {
+    if (market.source === "tradingview") {
       setFeed((prev) => applyPolled(prev, market, polledTicker, "connected"))
       return
     }

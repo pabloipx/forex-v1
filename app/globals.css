@@ -152,6 +152,59 @@
   --color-long: #20b26c;
   --color-short: #ef454a;
   --color-pending: #f0b90b;
+
+  /* Grok Bot (/iagrok): mesa clara com destaques verde/azul/vermelho */
+  --color-gk-bg: #eceef2;
+  --color-gk-card: #ffffff;
+  --color-gk-ink: #0b0d12;
+  --color-gk-muted: #6b7280;
+  --color-gk-line: #e3e6ec;
+  --color-gk-green: #1f9d55;
+  --color-gk-blue: #2563eb;
+  --color-gk-red: #dc2626;
+}
+
+@keyframes gk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.gk-spin {
+  animation: gk-spin 60s linear infinite;
+}
+/* Anel do radar: o ângulo é uma variável animada; os tokens giram ao contrário lendo a MESMA
+   variável, então ficam sempre em pé, inclusive quando entram no anel no meio da volta. */
+@property --gk-a {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@keyframes gk-orbit {
+  to {
+    --gk-a: 360deg;
+  }
+}
+.gk-orbit {
+  animation: gk-orbit 60s linear infinite;
+  transform: rotate(var(--gk-a));
+}
+.gk-upright {
+  transform: rotate(calc(-1 * var(--gk-a)));
+}
+@keyframes gk-breathe {
+  50% {
+    transform: scale(1.04);
+  }
+}
+.gk-breathe {
+  animation: gk-breathe 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gk-spin,
+  .gk-orbit,
+  .gk-breathe {
+    animation: none;
+  }
 }
 
 /* Paleta do terminal: escura por padrao (admin/perfil), clara via .term-light */

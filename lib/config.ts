@@ -47,7 +47,7 @@ export const config = {
 
   // App
   app: {
-    url: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+    url: (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://www.kryptobit.org").replace(/\/+$/, ""),
     isDev: process.env.NODE_ENV === "development",
     isProd: process.env.NODE_ENV === "production",
   },

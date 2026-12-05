@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client"
 import { PROFILE_COLUMNS, profileCompletion, type ProfileFields } from "@/lib/profile-completeness"
 import { cn } from "@/lib/utils"
 import useSWR from "swr"
+import { WithdrawHistory } from "@/components/withdraw/withdraw-history"
 
 const QUICK_AMOUNTS = [100, 200, 500, 1000, 2000, 5000]
 const DEFAULT_MIN_WITHDRAWAL = 100
@@ -96,7 +97,11 @@ export default function WithdrawPage() {
 
       const [{ data: bal }, { data: prof }] = await Promise.all([
         supabase.from("user_balances").select("balance_real").eq("user_id", user.id).maybeSingle(),
-        supabase.from("profiles").select(`${PROFILE_COLUMNS}, kyc_status, is_verified`).eq("id", user.id).maybeSingle(),
+        supabase
+          .from("profiles")
+          .select(`${PROFILE_COLUMNS}, kyc_status, is_verified, withdraw_limit_usd`)
+          .eq("id", user.id)
+          .maybeSingle(),
       ])
       if (cancelled) return
       setBalance(Number(bal?.balance_real ?? 0))
@@ -131,10 +136,19 @@ export default function WithdrawPage() {
     }
   }, [router, supabase])
 
+  // "Meus saques" (ou o link /withdraw#historico) pode ser usado antes de a página terminar de carregar;
+  // o histórico só existe depois do carregamento, então a rolagem acontece aí.
+  useEffect(() => {
+    if (loading || window.location.hash !== "#historico") return
+    requestAnimationFrame(() => document.getElementById("historico")?.scrollIntoView({ behavior: "smooth" }))
+  }, [loading])
+
   const completion = profileCompletion(profile)
   const kycOk = kycStatus === "approved" || isVerified
   const depositLocked = depositRollover?.lockedAmount ?? 0
   const available = Math.max(0, balance - bonusLocked - depositLocked)
+  const userLimit = Number((profile as { withdraw_limit_usd?: number | null } | null)?.withdraw_limit_usd ?? 0) || null
+  const maxPerRequest = userLimit != null ? Math.min(available, userLimit) : available
   const blocked = !completion.complete || !kycOk
 
   const parsed = useMemo(() => (amount ? Number.parseFloat(amount.replace(/\./g, "").replace(",", ".")) : 0), [amount])
@@ -148,11 +162,12 @@ export default function WithdrawPage() {
     if (!parsed) return null
     if (parsed < MIN_WITHDRAWAL) return `Valor mínimo para saque é US$ ${brl(MIN_WITHDRAWAL)}`
     if (parsed > available) return `Saldo disponível para saque: US$ ${brl(available)}`
+    if (userLimit != null && parsed > userLimit) return `Seu limite de saque é de US$ ${brl(userLimit)} por solicitação`
     return null
   })()
 
   const destinationOk = method === "pix" ? pixKey.trim().length > 0 : /^0x[a-fA-F0-9]{40}$/.test(wallet.trim())
-  const canSubmit = !blocked && !submitting && parsed >= MIN_WITHDRAWAL && parsed <= available && destinationOk
+  const canSubmit = !blocked && !submitting && parsed >= MIN_WITHDRAWAL && parsed <= maxPerRequest && destinationOk
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -197,8 +212,19 @@ export default function WithdrawPage() {
         </div>
         <h1 className="text-lg font-semibold">Saque solicitado</h1>
         <p className="max-w-xs text-center text-sm leading-relaxed text-term-muted text-pretty">
-          {`O valor cairá na sua conta em até ${withdrawalHours} horas. Redirecionando para o terminal...`}
+          {`O valor cairá na sua conta em até ${withdrawalHours} horas. Redirecionando...`}
         </p>
+        <button
+          type="button"
+          onClick={() => {
+            setSuccess(false)
+            setAmount("")
+            requestAnimationFrame(() => document.getElementById("historico")?.scrollIntoView({ behavior: "smooth" }))
+          }}
+          className="h-10 rounded border border-term-line px-4 text-sm font-medium text-term-text hover:bg-term-panel"
+        >
+          Ver histórico de saques
+        </button>
       </main>
     )
   }
@@ -208,13 +234,26 @@ export default function WithdrawPage() {
       <header className="sticky top-0 z-10 flex h-12 items-center gap-3 border-b border-term-line bg-term-panel px-3 md:px-6">
         <Link
           href="/futures"
-          aria-label="Voltar ao terminal"
+          aria-label="Voltar"
           className="flex size-8 items-center justify-center rounded text-term-muted hover:bg-term-bg hover:text-term-text"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
         </Link>
         <h1 className="text-sm font-semibold">Sacar</h1>
-        <span className="ml-auto flex items-center gap-1.5 text-xs text-term-muted">
+        <a
+          href="#historico"
+          onClick={(e) => {
+            const el = document.getElementById("historico")
+            if (!el) return
+            e.preventDefault()
+            window.history.replaceState(null, "", "#historico")
+            el.scrollIntoView({ behavior: "smooth" })
+          }}
+          className="ml-auto rounded border border-term-line px-2.5 py-1 text-xs font-medium text-term-text hover:bg-term-bg"
+        >
+          Meus saques
+        </a>
+        <span className="hidden items-center gap-1.5 text-xs text-term-muted sm:flex">
           <ShieldCheck className="size-3.5 text-long" aria-hidden="true" />
           Transferência protegida
         </span>
@@ -247,10 +286,10 @@ export default function WithdrawPage() {
                   <span>Valor</span>
                   <button
                     type="button"
-                    onClick={() => setAmount(brl(Math.floor(available * 100) / 100))}
+                    onClick={() => setAmount(brl(Math.floor(maxPerRequest * 100) / 100))}
                     className="font-medium text-primary hover:underline"
                   >
-                    {`Máx. US$ ${brl(available)}`}
+                    {`Máx. US$ ${brl(maxPerRequest)}`}
                   </button>
                 </label>
                 <div className="relative">
@@ -267,14 +306,17 @@ export default function WithdrawPage() {
                   />
                 </div>
                 <p id="amount-hint" className={cn("text-xs", validationError ? "text-short" : "text-term-muted")}>
-                  {validationError ?? `Mínimo US$ ${brl(MIN_WITHDRAWAL)}`}
+                  {validationError ??
+                    (userLimit != null
+                      ? `Mínimo US$ ${brl(MIN_WITHDRAWAL)} · Limite por saque US$ ${brl(userLimit)}`
+                      : `Mínimo US$ ${brl(MIN_WITHDRAWAL)}`)}
                 </p>
                 <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
                   {QUICK_AMOUNTS.map((v) => (
                     <button
                       key={v}
                       type="button"
-                      disabled={v > available}
+                      disabled={v > maxPerRequest}
                       onClick={() => setAmount(brl(v))}
                       className="h-8 rounded border border-term-line bg-term-bg font-mono text-xs text-term-muted transition-colors hover:border-primary hover:text-term-text disabled:opacity-30"
                     >
@@ -415,10 +457,12 @@ export default function WithdrawPage() {
             <section className={cn(panel, "flex items-start gap-3 p-4")}>
               <Clock className="mt-0.5 size-4 shrink-0 text-term-muted" aria-hidden="true" />
               <p className="text-xs leading-relaxed text-term-muted">
-                {`Prazo de até ${withdrawalHours} horas úteis. Enquanto pendente, o valor fica reservado e é devolvido se o saque for recusado.`}
+                {`Prazo de até ${withdrawalHours} horas úteis. Enquanto pendente, o valor fica reservado e é devolvido se o saque for recusado ou cancelado.`}
               </p>
             </section>
           </aside>
+
+          <WithdrawHistory className="md:col-span-2" onRefund={setBalance} />
         </main>
       )}
     </div>

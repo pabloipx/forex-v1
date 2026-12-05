@@ -36,11 +36,12 @@ const SECRET_KEY = process.env.AMPLOPAY_SECRET_KEY_V2 || ""
 // o cliente deixava a tela do PIX aberta (verificacao ativa do polling) ou, no pior caso, quando
 // o cron diario rodava - por isso "pagou e nao caiu na corretora".
 //
-// Usamos o subdominio www porque o apex profittradingglobal.com responde 308 redirecionando para ele,
-// e nao se deve depender de o provedor seguir redirecionamento em POST de webhook.
+// Usamos o subdominio www porque o apex responde com redirecionamento, e nao se deve depender de o
+// provedor seguir redirecionamento em POST de webhook. O dominio antigo (profittradingglobal.com)
+// deixou de responder; o canonico atual e www.kryptobit.org.
 //
 // Para trocar de dominio, basta definir NEXT_PUBLIC_APP_URL - ela tem prioridade sobre este valor.
-const CANONICAL_APP_URL = "https://www.profittradingglobal.com"
+const CANONICAL_APP_URL = "https://www.kryptobit.org"
 
 function resolveAppUrl(): string {
   const fromEnv = process.env.NEXT_PUBLIC_APP_URL?.trim()

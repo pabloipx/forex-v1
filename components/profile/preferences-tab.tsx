@@ -69,9 +69,9 @@ export function PreferencesTab({
     <section aria-busy={saving} className="flex flex-col rounded-md border border-term-line bg-term-panel p-4 md:p-6">
       <div className="flex flex-col gap-1 pb-2">
         <h2 className="text-base font-semibold">Preferências de trading</h2>
-        <p className="text-sm text-term-muted">Aplicadas automaticamente no terminal de futuros ao abrir um mercado.</p>
+        <p className="text-sm text-term-muted">Aplicadas automaticamente na negociação de futuros ao abrir um mercado.</p>
       </div>
-      <Row title="Conta padrão" desc="Conta selecionada ao abrir o terminal.">
+      <Row title="Conta padrão" desc="Conta selecionada ao abrir a negociação.">
         <Segmented
           label="Conta padrão"
           value={prefs.defaultAccount}

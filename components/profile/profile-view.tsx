@@ -33,7 +33,7 @@ export function ProfileView() {
     <div className="min-h-dvh bg-term-bg text-term-text">
       <header className="flex h-12 items-center justify-between border-b border-term-line px-4">
         <Link href="/futures" className="flex items-center gap-1 text-sm text-term-muted hover:text-term-text">
-          <ChevronLeft className="size-4" aria-hidden /> Voltar ao terminal
+          <ChevronLeft className="size-4" aria-hidden /> Voltar
         </Link>
         <span className="text-lg font-extrabold tracking-tight">
           Krypto<span className="text-[#2190FF]">bit</span>
