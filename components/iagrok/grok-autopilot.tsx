@@ -91,7 +91,10 @@ function CursorLayer({ rootRef, lastMessage }: { rootRef: RefObject<HTMLDivEleme
 
   useEffect(() => {
     const layer = layerRef.current
-    if (!layer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    if (!layer) return
+    // Com "reduzir movimento" ligado no aparelho os cursores continuam aparecendo (antes sumiam por
+    // completo), mas trocam de lugar com um fade em vez de deslizar e os efeitos só mudam de opacidade.
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const cursors = Array.from(layer.querySelectorAll<HTMLElement>("[data-gk-cursor]"))
     const count = window.innerWidth < 900 ? 5 : cursors.length
     let alive = true
@@ -117,16 +120,26 @@ function CursorLayer({ rootRef, lastMessage }: { rootRef: RefObject<HTMLDivEleme
       el.style.transition = ms ? `transform ${ms}ms ${ease}` : "none"
       el.style.transform = `translate3d(${x}px, ${y}px, 0)`
     }
+    const jump = async (el: HTMLElement, x: number, y: number) => {
+      el.style.transition = "opacity 200ms ease"
+      el.style.opacity = "0"
+      await sleep(220)
+      el.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      el.style.opacity = "1"
+      await sleep(240)
+    }
     const press = (el: HTMLElement, on: boolean) => {
       const arrow = el.firstElementChild as HTMLElement | null
       if (arrow) arrow.style.transform = on ? "scale(0.78)" : "scale(1)"
     }
     const ripple = (x: number, y: number, color: string) =>
       fx({ left: `${x - 22}px`, top: `${y - 22}px`, width: "44px", height: "44px", borderRadius: "9999px", border: `2px solid ${color}` }, 560).animate(
-        [
-          { transform: "scale(0.25)", opacity: 0.8 },
-          { transform: "scale(1)", opacity: 0 },
-        ],
+        reduced
+          ? [{ opacity: 0.8 }, { opacity: 0 }]
+          : [
+              { transform: "scale(0.25)", opacity: 0.8 },
+              { transform: "scale(1)", opacity: 0 },
+            ],
         { duration: 520, easing: "ease-out", fill: "forwards" },
       )
     const flash = (r: DOMRect, color: string) =>
@@ -159,12 +172,13 @@ function CursorLayer({ rootRef, lastMessage }: { rootRef: RefObject<HTMLDivEleme
         2600,
       )
       node.textContent = text
+      const shift = reduced ? 0 : 1
       node.animate(
         [
-          { transform: "translateY(8px)", opacity: 0 },
+          { transform: `translateY(${8 * shift}px)`, opacity: 0 },
           { transform: "translateY(0)", opacity: 1, offset: 0.12 },
           { transform: "translateY(0)", opacity: 1, offset: 0.85 },
-          { transform: "translateY(-6px)", opacity: 0 },
+          { transform: `translateY(${-6 * shift}px)`, opacity: 0 },
         ],
         { duration: 2500, fill: "forwards" },
       )
@@ -183,7 +197,7 @@ function CursorLayer({ rootRef, lastMessage }: { rootRef: RefObject<HTMLDivEleme
         },
         ms + 480,
       )
-      node.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: ms, easing: "linear", fill: "forwards" })
+      if (!reduced) node.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: ms, easing: "linear", fill: "forwards" })
       later(() => node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: "forwards" }), ms + 60)
     }
 
@@ -210,21 +224,29 @@ function CursorLayer({ rootRef, lastMessage }: { rootRef: RefObject<HTMLDivEleme
           continue
         }
 
-        const travel = Math.min(1300, Math.max(420, Math.hypot(target.x - x, target.y - y) * 1.6))
-        place(el, target.x, target.y, travel)
+        if (reduced) {
+          await jump(el, target.x, target.y)
+        } else {
+          const travel = Math.min(1300, Math.max(420, Math.hypot(target.x - x, target.y - y) * 1.6))
+          place(el, target.x, target.y, travel)
+          await sleep(travel + 60)
+        }
         x = target.x
         y = target.y
-        await sleep(travel + 60)
         if (!alive) break
 
         if (target.drag) {
-          const ms = rand(700, 1200)
+          const ms = reduced ? 500 : rand(700, 1200)
           press(el, true)
           dragBand(x, target.drag.x, y, agent.color, ms)
-          place(el, target.drag.x, target.drag.y, ms, "linear")
+          if (reduced) {
+            await jump(el, target.drag.x, target.drag.y)
+          } else {
+            place(el, target.drag.x, target.drag.y, ms, "linear")
+            await sleep(ms + 80)
+          }
           x = target.drag.x
           y = target.drag.y
-          await sleep(ms + 80)
           press(el, false)
         } else {
           press(el, true)
@@ -234,7 +256,7 @@ function CursorLayer({ rootRef, lastMessage }: { rootRef: RefObject<HTMLDivEleme
           await sleep(150)
           press(el, false)
         }
-        await sleep(rand(350, 1400))
+        await sleep(reduced ? rand(1200, 2600) : rand(350, 1400))
       }
     }
     for (let i = 0; i < count; i++) run(i)
@@ -292,7 +314,8 @@ export function GrokAutopilot({ enabled, rootRef }: { enabled: boolean; rootRef:
       {!cursorsHidden && <CursorLayer rootRef={rootRef} lastMessage={data.lastMessage} />}
       <div
         role="status"
-        className="fixed bottom-3 left-3 z-40 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border border-term-line bg-term-panel py-1 pl-1.5 pr-1 text-term-text shadow-lg phone-portrait:hidden"
+        // Em pé no celular a tela pede para girar o aparelho (camada z-50); o aviso fica por cima dela.
+        className="fixed bottom-3 left-3 z-40 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border border-term-line bg-term-panel py-1 pl-1.5 pr-1 text-term-text shadow-lg phone-portrait:bottom-6 phone-portrait:left-1/2 phone-portrait:z-[60] phone-portrait:-translate-x-1/2"
       >
         <span className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-term-bg">
           <Image src="/images/grok-mascot.png" alt="" fill sizes="32px" className="scale-[1.42] object-cover" />
@@ -302,9 +325,10 @@ export function GrokAutopilot({ enabled, rootRef }: { enabled: boolean; rootRef:
             <span className="size-1.5 animate-pulse rounded-full bg-long" aria-hidden="true" />
             Grok Bot operando
           </span>
-          <span className="truncate text-xs text-term-muted phone:hidden">
+          <span className="truncate text-xs text-term-muted phone:hidden phone-portrait:hidden">
             {`Conta ${data.account === "real" ? "real" : "demo"}${data.focus ? ` · ${data.focus.replace(/USDT$/, "/USDT")}` : ""}`}
           </span>
+          <span className="hidden whitespace-nowrap text-xs text-term-muted phone-portrait:inline">Gire o celular para ver os agentes</span>
         </span>
         <Link
           href="/iagrok"
@@ -317,7 +341,7 @@ export function GrokAutopilot({ enabled, rootRef }: { enabled: boolean; rootRef:
           onClick={() => setCursorsHidden((v) => !v)}
           aria-label={cursorsHidden ? "Mostrar cursores do robô" : "Ocultar cursores do robô"}
           title={cursorsHidden ? "Mostrar cursores" : "Ocultar cursores"}
-          className="flex size-11 items-center justify-center rounded-full text-term-muted hover:bg-term-line/60 hover:text-term-text"
+          className="flex size-11 items-center justify-center rounded-full text-term-muted hover:bg-term-line/60 hover:text-term-text phone-portrait:hidden"
         >
           <Toggle className="size-4" aria-hidden="true" />
         </button>
