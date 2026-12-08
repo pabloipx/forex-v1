@@ -8,6 +8,7 @@ import { ChevronLeft, Copy, Check, Loader2, Clock, RefreshCw } from "lucide-reac
 import { QRCodeSVG } from "qrcode.react"
 import { CRYPTO_MIN_USD, USD_TO_BRL, type CryptoType } from "@/lib/deposit/crypto"
 import { ExchangeDeposit } from "@/components/deposit/exchange-deposit"
+import { ExchangeTopbar } from "@/components/deposit/exchange-topbar"
 import { fmtBrl, fmtUsd, usdToBrlClient, useUsdBrlQuote } from "@/components/deposit/pix-conversion"
 import useSWR from "swr"
 
@@ -338,39 +339,45 @@ export default function DepositPage() {
   // PIX QR Code screen
   if (pixData) {
     return (
-      <div className="min-h-screen bg-[#0B0F14]">
-        <div className="sticky top-0 z-10 px-4 py-4 flex items-center gap-3 border-b border-[#1F2933] bg-[#0B0F14]">
-          <button onClick={handleNewDeposit} className="p-2 -ml-2">
-            <ChevronLeft className="w-6 h-6 text-white" />
+      <div className="min-h-screen bg-white font-sans text-[#121214]">
+        <ExchangeTopbar />
+        <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-[#e6e8eb] bg-white px-4 py-4">
+          <button
+            type="button"
+            onClick={handleNewDeposit}
+            aria-label="Voltar ao depósito"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e6e8eb] text-[#121214] hover:bg-[#f7f8fa]"
+          >
+            <ChevronLeft className="h-5 w-5" />
           </button>
-          <h1 className="text-xl font-bold text-white">Pagamento PIX</h1>
+          <h1 className="text-xl font-bold">Pagamento PIX</h1>
         </div>
 
-        <div className="px-4 py-6 space-y-6 max-w-xl mx-auto">
+        <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-6">
           {timeLeft !== null && timeLeft > 0 && (
-            <div className="flex items-center justify-center gap-2 text-[#F59E0B]">
-              <Clock className="w-5 h-5" />
+            <div className="flex items-center justify-center gap-2 text-[#c2410c]">
+              <Clock className="h-5 w-5" />
               <span className="font-mono text-lg">Expira em {formatTime(timeLeft)}</span>
             </div>
           )}
 
           <div className="flex flex-col items-center gap-3 text-center">
             <div>
-              <p className="text-[#9CA3AF] text-sm">Valor a pagar via PIX</p>
-              <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-white">
+              <p className="text-sm text-[#81858c]">Valor a pagar via PIX</p>
+              <p className="mt-1 font-mono text-3xl font-bold tabular-nums">
                 {`R$ ${fmtBrl(pixData.amount_brl)}`}
               </p>
             </div>
-            <div className="flex w-full items-center justify-between rounded-xl border border-[#1F2933] bg-[#121826] px-4 py-3 text-left">
+            <div className="flex w-full items-center justify-between rounded-xl bg-[#f7f8fa] px-4 py-3 text-left">
               <div>
-                <p className="text-xs text-[#9CA3AF]">Crédito no saldo</p>
+                <p className="text-xs text-[#81858c]">Crédito no saldo</p>
                 <p className="font-mono text-lg font-semibold tabular-nums text-[#2190ff]">
                   {`US$ ${fmtUsd(pixData.amount_usd)}`}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-[#9CA3AF]">Cotação travada</p>
-                <p className="font-mono text-sm tabular-nums text-white">
+                <p className="text-xs text-[#81858c]">Cotação travada</p>
+                <p className="font-mono text-sm tabular-nums">
                   {`R$ ${pixData.fx_rate.toLocaleString("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`}
                 </p>
               </div>
@@ -378,7 +385,7 @@ export default function DepositPage() {
           </div>
 
           <div className="flex justify-center">
-            <div className="bg-white p-4 rounded-2xl">
+            <div className="rounded-2xl border border-[#e6e8eb] bg-white p-4">
               {pixData?.qr_code_base64 ? (
                 <img
                   src={`data:image/png;base64,${pixData.qr_code_base64}`}
@@ -397,30 +404,31 @@ export default function DepositPage() {
             </div>
           </div>
 
-          <div className="text-center space-y-1">
-            <p className="text-white font-medium">Escaneie o QR Code</p>
-            <p className="text-[#9CA3AF] text-sm">Abra o app do seu banco e escaneie o codigo acima</p>
+          <div className="flex flex-col gap-1 text-center">
+            <p className="font-medium">Escaneie o QR Code</p>
+            <p className="text-sm text-[#81858c]">Abra o app do seu banco e escaneie o código acima</p>
           </div>
 
           {pixCode && (
-            <div className="space-y-3">
-              <p className="text-sm text-[#9CA3AF] text-center">Ou copie o codigo PIX:</p>
-              <div className="bg-[#121826] border border-[#1F2933] rounded-xl p-4 max-h-32 overflow-y-auto">
-                <p className="text-white text-xs font-mono break-all leading-relaxed select-all">{pixCode}</p>
+            <div className="flex flex-col gap-3">
+              <p className="text-center text-sm text-[#81858c]">Ou copie o código PIX:</p>
+              <div className="max-h-32 overflow-y-auto rounded-xl bg-[#f7f8fa] p-4">
+                <p className="select-all break-all font-mono text-xs leading-relaxed">{pixCode}</p>
               </div>
               <button
+                type="button"
                 onClick={handleCopyPaste}
-                className="w-full py-4 rounded-xl font-semibold text-white bg-[#2190ff] hover:bg-[#4da6ff] transition-colors flex items-center justify-center gap-2"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#121214] py-4 font-semibold text-white transition-opacity hover:opacity-90"
               >
                 {copied ? (
                   <>
                     <Check className="w-5 h-5" />
-                    <span>Codigo copiado!</span>
+                    <span>Código copiado!</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-5 h-5" />
-                    <span>Copiar codigo PIX</span>
+                    <span>Copiar código PIX</span>
                   </>
                 )}
               </button>
@@ -428,27 +436,28 @@ export default function DepositPage() {
           )}
 
           <button
+            type="button"
             onClick={handleCheckStatus}
             disabled={checkingStatus}
-            className="w-full py-4 rounded-xl font-semibold text-white bg-[#1A2332] border border-[#1F2933] hover:border-[#2190ff] transition-colors flex items-center justify-center gap-2"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e6e8eb] bg-[#f7f8fa] py-4 font-semibold text-[#121214] transition-colors hover:bg-[#f3f5f7] disabled:opacity-60"
           >
-            {checkingStatus ? <Loader2 className="w-5 h-5 animate-spin" /> : <RefreshCw className="w-5 h-5" />}
-            <span>Ja fiz o pagamento</span>
+            {checkingStatus ? <Loader2 className="h-5 w-5 animate-spin" /> : <RefreshCw className="h-5 w-5" />}
+            <span>Já fiz o pagamento</span>
           </button>
 
-          <div className="bg-[#121826] border border-[#1F2933] rounded-xl p-4 space-y-3">
+          <div className="flex flex-col gap-3 rounded-xl bg-[#f7f8fa] p-4">
             <div className="flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full bg-[#2190ff] mt-2 flex-shrink-0" />
+              <div className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#2190ff]" />
               <div>
-                <p className="text-white text-sm font-medium">Pagamento instantaneo</p>
-                <p className="text-[#9CA3AF] text-xs">Seu saldo sera creditado automaticamente apos a confirmacao</p>
+                <p className="text-sm font-medium">Pagamento instantâneo</p>
+                <p className="text-xs text-[#81858c]">Seu saldo será creditado automaticamente após a confirmação</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full bg-[#2190ff] mt-2 flex-shrink-0" />
+              <div className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#2190ff]" />
               <div>
-                <p className="text-white text-sm font-medium">Seguro e protegido</p>
-                <p className="text-[#9CA3AF] text-xs">Todas as transacoes sao criptografadas</p>
+                <p className="text-sm font-medium">Seguro e protegido</p>
+                <p className="text-xs text-[#81858c]">Todas as transações são criptografadas</p>
               </div>
             </div>
           </div>
