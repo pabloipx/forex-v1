@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useMemo, useCallback, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { ChevronLeft, Copy, Check, Loader2, Clock, RefreshCw, CreditCard, CheckCircle2, XCircle, X, Info, Sparkles, ShieldCheck, Lock } from "lucide-react"
+import { ChevronLeft, Copy, Check, Loader2, Clock, RefreshCw, CreditCard, CheckCircle2, XCircle, Info, Sparkles, ShieldCheck, Lock } from "lucide-react"
 import Image from "next/image"
 import { QRCodeSVG } from "qrcode.react"
 import { CRYPTO_MIN_USD, CRYPTO_OPTIONS, USD_TO_BRL, type CryptoType } from "@/lib/deposit/crypto"
@@ -717,63 +717,53 @@ export default function DepositPage() {
     )
   }
 
-  // Main deposit form
-  const methodTitle =
-    method === "pix"
-      ? "PIX (Apenas seu CPF)"
-      : method === "card"
-        ? "Cartão de Crédito/Débito"
-        : `${crypto.name} (${crypto.symbol})`
-
   return (
-    <div className="min-h-screen bg-[#0d0d0f]">
-      <div className="sticky top-0 z-10 px-4 sm:px-8 py-4 flex items-center gap-4 bg-[#0d0d0f]">
-        <button
-          onClick={() => router.back()}
-          aria-label="Fechar"
-          className="w-10 h-10 rounded-full bg-[#1c1c1f] hover:bg-[#26262a] flex items-center justify-center transition-colors"
-        >
-          <X className="w-5 h-5 text-white/80" />
-        </button>
-        <button
-          onClick={() => router.back()}
-          className="flex items-center gap-1 text-[#9CA3AF] hover:text-white transition-colors"
-        >
-          <ChevronLeft className="w-5 h-5" />
-          <span className="text-base">Moeda</span>
-        </button>
-      </div>
+    <div className="min-h-screen bg-[#0B0F14] text-white">
+      <header className="sticky top-0 z-10 border-b border-white/8 bg-[#0B0F14]/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-xl items-center gap-3 px-4">
+          <button
+            onClick={() => router.back()}
+            aria-label="Voltar"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/8 hover:text-white"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/40">Carteira</p>
+            <h1 className="text-base font-semibold leading-tight">Depositar</h1>
+          </div>
+        </div>
+      </header>
 
-      <div className="px-4 sm:px-8 py-6 max-w-5xl mx-auto">
-        <div className="flex flex-col lg:flex-row lg:gap-16">
-          <div className="w-full lg:max-w-md space-y-6">
+      <main className="mx-auto w-full max-w-xl px-4 py-6">
+        <div className="flex flex-col gap-6">
         {/* Method selector */}
         <div>
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white">Métodos disponíveis</p>
-          <div className="grid grid-cols-1 gap-3">
+          <p className="mb-3 text-xs font-medium uppercase tracking-[0.14em] text-white/45">Métodos disponíveis</p>
+          <div className="grid grid-cols-1 gap-2">
             {pixEnabled ? (
               <button
                 type="button"
                 onClick={() => { setMethodTouched(true); setMethod("pix"); setError(null) }}
                 aria-pressed={method === "pix"}
-                className={`relative flex min-h-24 items-center gap-4 rounded-lg px-6 py-5 text-left transition-colors ${
-                  method === "pix" ? "bg-[#2a3142] ring-2 ring-[#2190ff]" : "bg-[#262b3a] hover:bg-[#2d3344]"
+                className={`relative flex min-h-[88px] items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors ${
+                  method === "pix" ? "border-[#2190ff] bg-[#2190ff]/10" : "border-white/8 bg-white/[0.03] hover:border-white/16"
                 }`}
               >
                 <Image
                   src="/images/a57db68e-f6a1-44c5-bde8.jpeg"
                   alt=""
-                  width={44}
-                  height={44}
-                  className="h-11 w-11 shrink-0 rounded-lg"
+                  width={36}
+                  height={36}
+                  className="h-9 w-9 shrink-0 rounded-lg"
                 />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate text-base font-medium text-white">PIX (Apenas seu CPF)</span>
-                  <span className="text-sm text-[#9CA3AF]">{`Paga em reais, cai em dólar · mín. US$ ${minDepositUsd.toLocaleString("en-US")}`}</span>
+                <span className="flex min-w-0 flex-col gap-0.5 pr-5">
+                  <span className="truncate text-sm font-semibold text-white">PIX</span>
+                  <span className="text-xs leading-snug text-white/45">{`Reais no PIX, crédito em dólar · mín. US$ ${minDepositUsd.toLocaleString("en-US")}`}</span>
                 </span>
                 {method === "pix" && (
-                  <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#2190ff]">
-                    <Check className="h-3 w-3 text-white" strokeWidth={3} />
+                  <span className="absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#2190ff]">
+                    <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />
                   </span>
                 )}
               </button>
@@ -783,24 +773,26 @@ export default function DepositPage() {
                 disabled
                 aria-disabled="true"
                 title="PIX indisponível no momento"
-                className="relative flex min-h-24 cursor-not-allowed items-center gap-4 rounded-lg bg-[#262b3a] px-6 py-5 text-left opacity-60"
+                className="relative flex min-h-[88px] cursor-not-allowed items-center gap-3 rounded-2xl border border-white/8 bg-white/[0.03] px-3.5 py-3 text-left opacity-60"
               >
                 <Image
                   src="/images/a57db68e-f6a1-44c5-bde8.jpeg"
                   alt=""
-                  width={44}
-                  height={44}
-                  className="h-11 w-11 shrink-0 rounded-lg"
+                  width={36}
+                  height={36}
+                  className="h-9 w-9 shrink-0 rounded-lg"
                 />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate text-base font-medium text-white">PIX (Apenas seu CPF)</span>
-                  <span className="text-sm text-[#9CA3AF]">{methodsLoading ? "Carregando..." : "Temporariamente indisponível"}</span>
-                </span>
-                {!methodsLoading && (
-                  <span className="ml-auto shrink-0 rounded-full bg-red-500/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-red-400">
-                    Indisponível
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-sm font-semibold text-white">PIX</span>
+                    {!methodsLoading && (
+                      <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-300">
+                        Indisponível
+                      </span>
+                    )}
                   </span>
-                )}
+                  <span className="text-xs text-white/45">{methodsLoading ? "Carregando..." : "Volta em instantes. Use criptomoeda por enquanto."}</span>
+                </span>
               </button>
             )}
             {cryptoEnabled && (
@@ -808,39 +800,25 @@ export default function DepositPage() {
                 type="button"
                 onClick={() => { setMethodTouched(true); setMethod("crypto"); setError(null) }}
                 aria-pressed={method === "crypto"}
-                className={`relative flex min-h-24 items-center gap-4 rounded-lg px-6 py-5 text-left transition-colors ${
-                  method === "crypto" ? "bg-[#2a3142] ring-2 ring-[#2190ff]" : "bg-[#262b3a] hover:bg-[#2d3344]"
+                className={`relative flex min-h-[88px] items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors ${
+                  method === "crypto" ? "border-[#2190ff] bg-[#2190ff]/10" : "border-white/8 bg-white/[0.03] hover:border-white/16"
                 }`}
               >
-                <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#26A17B] text-xl font-bold text-white">
+                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#26A17B] text-base font-bold text-white">
                   ₮
                 </span>
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate text-base font-medium text-white">Criptomoeda</span>
-                  <span className="text-sm leading-snug text-[#9CA3AF]">{`USDT, BTC, ETH ou SOL · mín. US$ ${cryptoMinUsd.toLocaleString("en-US")}`}</span>
+                <span className="flex min-w-0 flex-col gap-0.5 pr-5">
+                  <span className="truncate text-sm font-semibold text-white">Criptomoeda</span>
+                  <span className="text-xs leading-snug text-white/45">{`USDT, BTC, ETH ou SOL · mín. US$ ${cryptoMinUsd.toLocaleString("en-US")}`}</span>
                 </span>
                 {method === "crypto" && (
-                  <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#2190ff]">
-                    <Check className="h-3 w-3 text-white" strokeWidth={3} />
+                  <span className="absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#2190ff]">
+                    <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />
                   </span>
                 )}
               </button>
             )}
           </div>
-        </div>
-
-        {/* Title with icon */}
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center bg-white shrink-0">
-            {method === "pix" ? (
-              <Image src="/images/a57db68e-f6a1-44c5-bde8.jpeg" alt="PIX" width={36} height={36} className="w-full h-full object-cover" />
-            ) : method === "card" ? (
-              <CreditCard className="w-5 h-5 text-[#0d0d0f]" />
-            ) : (
-              <span className="font-bold text-lg" style={{ color: crypto.color }}>{crypto.glyph}</span>
-            )}
-          </div>
-          <h1 className="text-2xl font-semibold text-white text-balance">{methodTitle}</h1>
         </div>
 
         {/* Error */}
@@ -904,18 +882,18 @@ export default function DepositPage() {
         {/* PROMOÇÃO */}
         {method !== "crypto" && (
           <div>
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-[#9CA3AF]">PROMOÇÃO</span>
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">Promoção</span>
               <button
                 type="button"
                 onClick={() => setPromoMsg("Nenhuma promoção disponível no momento.")}
-                className="flex items-center gap-1 text-sm text-[#3b82f6] hover:text-[#60a5fa] transition-colors"
+                className="flex items-center gap-1.5 text-xs font-medium text-[#7eb6ff] transition-colors hover:text-white"
               >
-                <Sparkles className="h-4 w-4" />
-                Exibir disponíveis
+                <Sparkles className="h-3.5 w-3.5" />
+                Ver disponíveis
               </button>
             </div>
-            <div className="flex gap-3">
+            <div className="flex overflow-hidden rounded-xl border border-white/10 bg-[#0B0F14] focus-within:border-[#2190ff]">
               <input
                 type="text"
                 value={promoCode}
@@ -923,28 +901,29 @@ export default function DepositPage() {
                   setPromoCode(e.target.value)
                   setPromoMsg(null)
                 }}
-                placeholder="Insira seu código promocional"
-                className="flex-1 border-b border-[#2a2a2e] bg-transparent py-2 text-white outline-none placeholder:text-[#4b5563] focus:border-[#2190ff]"
+                placeholder="Código promocional"
+                aria-label="Código promocional"
+                className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm text-white outline-none placeholder:text-white/30"
               />
               <button
                 type="button"
                 onClick={handleApplyPromo}
-                className="rounded-md bg-[#1c1c1f] px-6 text-sm text-[#9CA3AF] transition-colors hover:bg-[#26262a]"
+                className="shrink-0 px-4 text-sm font-semibold text-[#7eb6ff] transition-colors hover:text-white"
               >
                 Aplicar
               </button>
             </div>
-            <p className="mt-2 text-xs text-[#6b7280]">{promoMsg || "Um código promocional por depósito"}</p>
+            <p className={`mt-2 text-xs ${promoMsg ? "text-amber-300" : "text-white/35"}`}>{promoMsg || "Um código por depósito"}</p>
           </div>
         )}
 
         {/* DETALHES DO PAGAMENTO */}
         {method !== "crypto" && (
           <div>
-            <span className="text-xs font-semibold tracking-wider text-[#9CA3AF]">DETALHES DO PAGAMENTO</span>
-            <div className="mt-3 flex items-start gap-3 rounded-lg border border-[#26262a] bg-[#151517] p-4">
-              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#9CA3AF]" />
-              <p className="text-sm leading-relaxed text-[#9CA3AF]">
+            <span className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">Detalhes do pagamento</span>
+            <div className="mt-2 flex items-start gap-3 rounded-2xl bg-white/[0.03] px-4 py-3.5">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-white/40" />
+              <p className="text-sm leading-relaxed text-white/55">
                 Nossa plataforma não permite CNPJ, CPF de terceiros e/ou métodos de pagamento de terceiros. 90% dos
                 pagamentos são processados pelo provedor em até 5 minutos.
               </p>
@@ -955,17 +934,18 @@ export default function DepositPage() {
         {/* PIX: CPF do lead (usado para gerar a cobranca) */}
         {method === "pix" && (
           <div>
-            <label className="block text-sm text-white mb-2 font-medium">CPF do titular</label>
+            <label htmlFor="pix-cpf" className="mb-2 block text-sm font-medium text-white">CPF do titular</label>
             <input
+              id="pix-cpf"
               type="text"
               value={pixCpf}
               onChange={(e) => setPixCpf(formatCpf(e.target.value))}
               placeholder="000.000.000-00"
-              className="w-full py-4 px-4 rounded-xl text-white bg-[#121826] border border-[#1F2933] focus:border-[#2190ff] outline-none"
+              className="w-full rounded-xl border border-white/10 bg-[#0B0F14] px-4 py-3.5 text-white outline-none placeholder:text-white/25 focus:border-[#2190ff]"
               inputMode="numeric"
               autoComplete="off"
             />
-            <p className="mt-2 text-xs text-[#6b7280]">Use apenas o seu proprio CPF. O PIX sera gerado com este documento.</p>
+            <p className="mt-2 text-xs text-white/40">Use apenas o seu CPF. O PIX será gerado com este documento.</p>
           </div>
         )}
 
@@ -1072,20 +1052,17 @@ export default function DepositPage() {
 
         {/* Terms - only for PIX and Card */}
         {method !== "crypto" && (
-          <div className="p-4 rounded-xl border-2 border-[#2190ff] bg-[#121826]">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={acceptTerms}
-                onChange={(e) => setAcceptTerms(e.target.checked)}
-                className="mt-0.5 w-5 h-5 rounded border-[#2190ff] bg-[#0B0F14] text-[#2190ff] focus:ring-[#2190ff] focus:ring-offset-0"
-              />
-              <div>
-                <p className="text-[#2190ff] text-sm font-medium">Termos e condicoes</p>
-                <p className="text-[#9CA3AF] text-sm mt-1">Ao continuar, concordo com os Termos e condicoes.</p>
-              </div>
-            </label>
-          </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5">
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-white/20 bg-[#0B0F14] text-[#2190ff] focus:ring-[#2190ff] focus:ring-offset-0"
+            />
+            <span className="text-sm leading-relaxed text-white/70">
+              Concordo com os termos e condições deste depósito.
+            </span>
+          </label>
         )}
 
         {/* Deposit button - only for PIX and Card */}
@@ -1095,7 +1072,7 @@ export default function DepositPage() {
             disabled={
               !acceptTerms || isLoading || (method === "pix" ? !pixAmountValid : parseAmount() < 50)
             }
-            className="w-full py-4 rounded-xl font-semibold text-white bg-[#2190ff] hover:bg-[#0b5ed7] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2190ff] py-3.5 font-semibold text-white transition-colors hover:bg-[#1a7ae6] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isLoading ? (
               <>
@@ -1133,41 +1110,22 @@ export default function DepositPage() {
             </div>
           </div>
         )}
-          </div>
-
-          {/* RIGHT COLUMN - selos de seguranca */}
-          <div className="hidden lg:flex flex-1 flex-col gap-8 pt-2 opacity-40">
-            <div className="flex items-center gap-3">
-              <CreditCard className="h-8 w-8 text-white/70" />
-              <span className="text-sm leading-tight text-white/70">
-                mastercard
-                <br />
-                ID Check
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <ShieldCheck className="h-8 w-8 text-white/70" />
-              <span className="text-sm leading-tight text-white/70">PCI DSS</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <CreditCard className="h-8 w-8 text-white/70" />
-              <span className="text-sm leading-tight text-white/70">
-                VISA
-                <br />
-                Secure
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <Lock className="h-8 w-8 text-white/70" />
-              <span className="text-sm leading-tight text-white/70">
-                SSL certified 256-bit
-                <br />
-                Security
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/8 pt-4 text-xs text-white/40">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Criptografia de ponta a ponta
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              Conexão SSL
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              Crédito após confirmação
+            </span>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   )
 }
