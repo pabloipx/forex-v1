@@ -7,6 +7,7 @@ import useSWR from "swr"
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Files, Landmark, Loader2 } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { CRYPTO_OPTIONS, type CryptoType } from "@/lib/deposit/crypto"
+import { ExchangeTopbar } from "@/components/deposit/exchange-topbar"
 
 const BLUE = "#2190ff"
 const COIN_ORDER: CryptoType[] = ["btc", "eth", "usdt", "sol"]
@@ -117,6 +118,7 @@ export function ExchangeDeposit({
 
   return (
     <div className="min-h-screen bg-white font-sans text-[#121214]">
+      <ExchangeTopbar />
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
