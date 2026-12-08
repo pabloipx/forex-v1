@@ -86,13 +86,18 @@ export function PixAmount({
   const updated = quote ? timeAgo(quote.updated_at) : ""
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <label htmlFor="deposit-usd" className="text-sm text-[#9CA3AF]">
-          Valor do depósito
-        </label>
-        <div className="flex items-baseline gap-2 border-b border-[#1F2933] pb-2 focus-within:border-[#2190ff]">
-          <span className="text-xl font-medium text-[#6B7280]">US$</span>
+    <div className="flex flex-col gap-4">
+      <div className="rounded-2xl border border-white/10 bg-[#0B0F14] px-4 py-4">
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="deposit-usd" className="text-sm text-white/55">
+            Valor do depósito
+          </label>
+          <p id="deposit-usd-hint" className={`text-xs ${belowMin || aboveMax ? "text-red-400" : "text-white/40"}`}>
+            {aboveMax ? `Máx. US$ ${fmtUsd(maxUsd)}` : `Mín. US$ ${fmtUsd(minUsd)}`}
+          </p>
+        </div>
+        <div className="mt-3 flex items-end gap-2">
+          <span className="pb-1 text-lg font-medium leading-none text-white/35">US$</span>
           <input
             id="deposit-usd"
             type="text"
@@ -102,12 +107,9 @@ export function PixAmount({
             onChange={(e) => onAmountChange(formatTyping(e.target.value))}
             placeholder={fmtUsd(minUsd)}
             aria-describedby="deposit-usd-hint"
-            className="w-full min-w-0 bg-transparent font-mono text-3xl font-semibold tabular-nums text-white outline-none placeholder:text-[#374151]"
+            className="w-full min-w-0 bg-transparent font-mono text-4xl font-semibold leading-none tabular-nums text-white outline-none placeholder:text-white/15"
           />
         </div>
-        <p id="deposit-usd-hint" className={`text-xs ${belowMin || aboveMax ? "text-red-400" : "text-[#6B7280]"}`}>
-          {aboveMax ? `Máximo de US$ ${fmtUsd(maxUsd)}` : `Mínimo de US$ ${fmtUsd(minUsd)}`}
-        </p>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
@@ -120,14 +122,14 @@ export function PixAmount({
               disabled={value < minUsd}
               onClick={() => onAmountChange(fmtUsd(value))}
               aria-pressed={active}
-              className={`flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2.5 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border px-2 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
                 active
-                  ? "border-[#2190ff] bg-[#2190ff]/10"
-                  : "border-[#1F2933] bg-[#0F141C] hover:border-[#2190ff]/60"
+                  ? "border-[#2190ff] bg-[#2190ff]/12"
+                  : "border-white/8 bg-[#0B0F14] hover:border-white/20"
               }`}
             >
-              <span className="text-sm font-semibold text-white">{`US$ ${value.toLocaleString("en-US")}`}</span>
-              <span className="font-mono text-[11px] tabular-nums text-[#6B7280]">
+              <span className="text-sm font-semibold tabular-nums text-white">{`US$ ${value.toLocaleString("en-US")}`}</span>
+              <span className="font-mono text-[11px] tabular-nums text-white/40">
                 {quote ? `R$ ${fmtBrl(usdToBrlClient(value, quote.rate))}` : "—"}
               </span>
             </button>
@@ -135,12 +137,12 @@ export function PixAmount({
         })}
       </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-[#1F2933] pt-4">
+      <div className="rounded-2xl bg-[#0B0F14] px-4 py-4">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-sm text-[#9CA3AF]">Você paga via PIX</span>
+          <span className="text-sm text-white/55">Você paga via PIX</span>
           <span
             aria-live="polite"
-            className={`font-mono text-lg font-semibold tabular-nums ${quoteLoading && !quote ? "text-[#374151]" : "text-white"}`}
+            className={`font-mono text-xl font-semibold tabular-nums ${quoteLoading && !quote ? "text-white/25" : "text-white"}`}
           >
             {`R$ ${brl > 0 ? fmtBrl(brl) : "0,00"}`}
           </span>
@@ -149,13 +151,13 @@ export function PixAmount({
           <button
             type="button"
             onClick={onRetryQuote}
-            className="flex items-center gap-1.5 self-start text-xs text-red-400 hover:text-red-300"
+            className="mt-2 flex items-center gap-1.5 text-xs text-red-400 hover:text-red-300"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            Cotação indisponível · tentar de novo
+            Cotação indisponível. Tentar de novo
           </button>
         ) : (
-          <p className="text-xs text-[#6B7280]">
+          <p className="mt-1.5 text-xs text-white/40">
             {quote
               ? `1 USD = R$ ${quote.rate.toLocaleString("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })} · ${updated === "agora" ? "ao vivo" : `atualizado ${updated}`}`
               : "Buscando cotação..."}
