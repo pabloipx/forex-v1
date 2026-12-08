@@ -4,12 +4,11 @@ import type React from "react"
 import { useState, useMemo, useCallback, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { ChevronLeft, Copy, Check, Loader2, Clock, RefreshCw, CreditCard, CheckCircle2, XCircle, Info, Sparkles, ShieldCheck, Lock } from "lucide-react"
-import Image from "next/image"
+import { ChevronLeft, Copy, Check, Loader2, Clock, RefreshCw, CreditCard, XCircle } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
-import { CRYPTO_MIN_USD, CRYPTO_OPTIONS, USD_TO_BRL, type CryptoType } from "@/lib/deposit/crypto"
-import { CryptoDeposit } from "@/components/deposit/crypto-deposit"
-import { PixAmount, fmtBrl, fmtUsd, usdToBrlClient, useUsdBrlQuote } from "@/components/deposit/pix-conversion"
+import { CRYPTO_MIN_USD, USD_TO_BRL, type CryptoType } from "@/lib/deposit/crypto"
+import { ExchangeDeposit } from "@/components/deposit/exchange-deposit"
+import { fmtBrl, fmtUsd, usdToBrlClient, useUsdBrlQuote } from "@/components/deposit/pix-conversion"
 import useSWR from "swr"
 
 const QUICK_AMOUNTS = [50, 100, 500, 1000, 5000, 10000, 50000, 100000]
@@ -86,11 +85,9 @@ export default function DepositPage() {
   const pixAmountBrl = fxQuote && parsedPixUsd > 0 ? usdToBrlClient(parsedPixUsd, fxQuote.rate) : 0
   const pixAmountValid = parsedPixUsd >= minDepositUsd && parsedPixUsd <= maxDepositUsd && Boolean(fxQuote)
 
-  // Assim que o PIX carrega disponivel, ele vira o metodo padrao.
-  const [methodTouched, setMethodTouched] = useState(false)
-  if (pixEnabled && !methodTouched && method !== "pix") {
-    setMethod("pix")
-  }
+  const [coinPicked, setCoinPicked] = useState(false)
+  const [chain, setChain] = useState<string | null>(null)
+  const [listRevision, setListRevision] = useState(0)
   
   // Crypto form state
   const [cryptoType, setCryptoType] = useState<CryptoType>("usdt")
@@ -99,9 +96,6 @@ export default function DepositPage() {
   const [cryptoSuccess, setCryptoSuccess] = useState(false)
   const [cryptoLoading, setCryptoLoading] = useState(false)
   const [showCryptoQR, setShowCryptoQR] = useState(false)
-  
-  // Current wallet based on crypto type
-  const crypto = CRYPTO_OPTIONS[cryptoType]
   
   // Computed BRL value based on USD amount for crypto
   const cryptoAmountBrl = useMemo(() => {
@@ -443,6 +437,7 @@ export default function DepositPage() {
       if (!response.ok) throw new Error(data.error || "Erro ao registrar deposito")
 
       setCryptoSuccess(true)
+      setListRevision((n) => n + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao registrar deposito")
     } finally {
@@ -718,414 +713,149 @@ export default function DepositPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] text-white">
-      <header className="sticky top-0 z-10 border-b border-white/8 bg-[#0B0F14]/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-xl items-center gap-3 px-4">
-          <button
-            onClick={() => router.back()}
-            aria-label="Voltar"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/8 hover:text-white"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/40">Carteira</p>
-            <h1 className="text-base font-semibold leading-tight">Depositar</h1>
+    <ExchangeDeposit
+      fiat={method !== "crypto"}
+      onToggleFiat={() => {
+        setMethod(method === "crypto" ? (pixEnabled ? "pix" : "card") : "crypto")
+        setError(null)
+        setShowCryptoQR(false)
+      }}
+      pixEnabled={pixEnabled}
+      coin={coinPicked ? cryptoType : null}
+      onCoinChange={(id) => {
+        setCryptoType(id)
+        setCoinPicked(true)
+        setChain(null)
+        setShowCryptoQR(false)
+        setError(null)
+      }}
+      chain={chain}
+      onChainChange={(next) => {
+        setChain(next)
+        setShowCryptoQR(false)
+      }}
+      amountUsd={cryptoAmountUsd}
+      onAmountUsdChange={setCryptoAmountUsd}
+      amountBrl={cryptoAmountBrl}
+      minUsd={cryptoMinUsd}
+      txHash={cryptoTxHash}
+      onTxHashChange={setCryptoTxHash}
+      showAddress={showCryptoQR}
+      onShowAddress={handleShowCryptoQR}
+      onHideAddress={() => setShowCryptoQR(false)}
+      onSubmitCrypto={handleCryptoDeposit}
+      cryptoLoading={cryptoLoading}
+      cryptoSuccess={cryptoSuccess}
+      onFinish={() => router.push("/trade")}
+      error={error}
+      refreshKey={listRevision}
+      fiatPanel={
+        <div className="flex max-w-xl flex-col gap-5">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setMethod("pix")}
+              disabled={!pixEnabled}
+              className={`h-9 rounded-full border px-4 text-sm font-medium ${method === "pix" ? "border-[#121214]" : "border-[#e6e8eb] text-[#81858c]"}`}
+            >
+              PIX
+            </button>
+            <button
+              type="button"
+              onClick={() => setMethod("card")}
+              className={`h-9 rounded-full border px-4 text-sm font-medium ${method === "card" ? "border-[#121214]" : "border-[#e6e8eb] text-[#81858c]"}`}
+            >
+              Cartão
+            </button>
           </div>
-        </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-xl px-4 py-6">
-        <div className="flex flex-col gap-6">
-        {/* Method selector */}
-        <div>
-          <p className="mb-3 text-xs font-medium uppercase tracking-[0.14em] text-white/45">Métodos disponíveis</p>
-          <div className="grid grid-cols-1 gap-2">
-            {pixEnabled ? (
-              <button
-                type="button"
-                onClick={() => { setMethodTouched(true); setMethod("pix"); setError(null) }}
-                aria-pressed={method === "pix"}
-                className={`relative flex min-h-[88px] items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors ${
-                  method === "pix" ? "border-[#2190ff] bg-[#2190ff]/10" : "border-white/8 bg-white/[0.03] hover:border-white/16"
-                }`}
-              >
-                <Image
-                  src="/images/a57db68e-f6a1-44c5-bde8.jpeg"
-                  alt=""
-                  width={36}
-                  height={36}
-                  className="h-9 w-9 shrink-0 rounded-lg"
-                />
-                <span className="flex min-w-0 flex-col gap-0.5 pr-5">
-                  <span className="truncate text-sm font-semibold text-white">PIX</span>
-                  <span className="text-xs leading-snug text-white/45">{`Reais no PIX, crédito em dólar · mín. US$ ${minDepositUsd.toLocaleString("en-US")}`}</span>
-                </span>
-                {method === "pix" && (
-                  <span className="absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#2190ff]">
-                    <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />
-                  </span>
-                )}
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                title="PIX indisponível no momento"
-                className="relative flex min-h-[88px] cursor-not-allowed items-center gap-3 rounded-2xl border border-white/8 bg-white/[0.03] px-3.5 py-3 text-left opacity-60"
-              >
-                <Image
-                  src="/images/a57db68e-f6a1-44c5-bde8.jpeg"
-                  alt=""
-                  width={36}
-                  height={36}
-                  className="h-9 w-9 shrink-0 rounded-lg"
-                />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold text-white">PIX</span>
-                    {!methodsLoading && (
-                      <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-300">
-                        Indisponível
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-xs text-white/45">{methodsLoading ? "Carregando..." : "Volta em instantes. Use criptomoeda por enquanto."}</span>
-                </span>
-              </button>
-            )}
-            {cryptoEnabled && (
-              <button
-                type="button"
-                onClick={() => { setMethodTouched(true); setMethod("crypto"); setError(null) }}
-                aria-pressed={method === "crypto"}
-                className={`relative flex min-h-[88px] items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors ${
-                  method === "crypto" ? "border-[#2190ff] bg-[#2190ff]/10" : "border-white/8 bg-white/[0.03] hover:border-white/16"
-                }`}
-              >
-                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#26A17B] text-base font-bold text-white">
-                  ₮
-                </span>
-                <span className="flex min-w-0 flex-col gap-0.5 pr-5">
-                  <span className="truncate text-sm font-semibold text-white">Criptomoeda</span>
-                  <span className="text-xs leading-snug text-white/45">{`USDT, BTC, ETH ou SOL · mín. US$ ${cryptoMinUsd.toLocaleString("en-US")}`}</span>
-                </span>
-                {method === "crypto" && (
-                  <span className="absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#2190ff]">
-                    <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />
-                  </span>
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Error */}
-        {error && (
-          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20">
-            <p className="text-red-400 text-sm">{error}</p>
-          </div>
-        )}
-
-        {/* PIX: valor em dolar com conversao ao vivo para reais */}
-        {method === "pix" && (
-          <PixAmount
-            amount={pixAmountUsd}
-            onAmountChange={(v) => {
-              setPixAmountUsd(v)
-              setError(null)
-            }}
-            parsedUsd={parsedPixUsd}
-            minUsd={minDepositUsd}
-            maxUsd={maxDepositUsd}
-            quote={fxQuote}
-            quoteError={fxError}
-            quoteLoading={fxLoading}
-            onRetryQuote={() => refreshQuote()}
-          />
-        )}
-
-        {/* Amount - card only (crypto and PIX have their own USD input) */}
-        {method === "card" && (
-          <div>
-            <label className="block text-sm text-[#9CA3AF] mb-2">Valor</label>
-            <div className="relative">
-              <span className="absolute left-0 top-1/2 -translate-y-1/2 text-[#6B7280] text-lg">R$</span>
-              <input
-                type="text"
-                value={amount}
-                onChange={handleAmountChange}
-                placeholder="50,00"
-                className="w-full py-2 pl-8 pr-4 text-white text-lg bg-transparent border-0 border-b border-[#2a2a2e] focus:border-[#2190ff] outline-none"
-                inputMode="numeric"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Quick amounts - card only */}
-        {method === "card" && (
-          <div className="grid grid-cols-4 gap-3">
-            {QUICK_AMOUNTS.map((value) => (
-              <button
-                key={value}
-                onClick={() => handleQuickAmount(value)}
-                className="py-3 px-2 rounded-lg text-sm font-medium text-white bg-[#151517] border border-[#26262a] hover:border-[#2190ff] transition-colors"
-              >
-                R$ {value.toLocaleString("pt-BR")}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* PROMOÇÃO */}
-        {method !== "crypto" && (
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">Promoção</span>
-              <button
-                type="button"
-                onClick={() => setPromoMsg("Nenhuma promoção disponível no momento.")}
-                className="flex items-center gap-1.5 text-xs font-medium text-[#7eb6ff] transition-colors hover:text-white"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Ver disponíveis
-              </button>
-            </div>
-            <div className="flex overflow-hidden rounded-xl border border-white/10 bg-[#0B0F14] focus-within:border-[#2190ff]">
-              <input
-                type="text"
-                value={promoCode}
-                onChange={(e) => {
-                  setPromoCode(e.target.value)
-                  setPromoMsg(null)
-                }}
-                placeholder="Código promocional"
-                aria-label="Código promocional"
-                className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm text-white outline-none placeholder:text-white/30"
-              />
-              <button
-                type="button"
-                onClick={handleApplyPromo}
-                className="shrink-0 px-4 text-sm font-semibold text-[#7eb6ff] transition-colors hover:text-white"
-              >
-                Aplicar
-              </button>
-            </div>
-            <p className={`mt-2 text-xs ${promoMsg ? "text-amber-300" : "text-white/35"}`}>{promoMsg || "Um código por depósito"}</p>
-          </div>
-        )}
-
-        {/* DETALHES DO PAGAMENTO */}
-        {method !== "crypto" && (
-          <div>
-            <span className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">Detalhes do pagamento</span>
-            <div className="mt-2 flex items-start gap-3 rounded-2xl bg-white/[0.03] px-4 py-3.5">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-white/40" />
-              <p className="text-sm leading-relaxed text-white/55">
-                Nossa plataforma não permite CNPJ, CPF de terceiros e/ou métodos de pagamento de terceiros. 90% dos
-                pagamentos são processados pelo provedor em até 5 minutos.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* PIX: CPF do lead (usado para gerar a cobranca) */}
-        {method === "pix" && (
-          <div>
-            <label htmlFor="pix-cpf" className="mb-2 block text-sm font-medium text-white">CPF do titular</label>
-            <input
-              id="pix-cpf"
-              type="text"
-              value={pixCpf}
-              onChange={(e) => setPixCpf(formatCpf(e.target.value))}
-              placeholder="000.000.000-00"
-              className="w-full rounded-xl border border-white/10 bg-[#0B0F14] px-4 py-3.5 text-white outline-none placeholder:text-white/25 focus:border-[#2190ff]"
-              inputMode="numeric"
-              autoComplete="off"
-            />
-            <p className="mt-2 text-xs text-white/40">Use apenas o seu CPF. O PIX será gerado com este documento.</p>
-          </div>
-        )}
-
-        {/* Card: prompt to select amount */}
-        {method === "card" && !cardAmountSelected && (
-          <div className="p-4 rounded-xl bg-[#121826] border border-[#1F2933] text-center">
-            <p className="text-white/60 text-sm">Selecione um valor acima para continuar</p>
-          </div>
-        )}
-
-        {/* Card fields - only show after amount is selected */}
-        {method === "card" && cardAmountSelected && (
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm text-white mb-2 font-medium">Nome completo (titular)</label>
-              <input
-                type="text"
-                value={cardName}
-                onChange={(e) => setCardName(e.target.value)}
-                placeholder="Nome como esta no cartao"
-                className="w-full py-4 px-4 rounded-xl text-white bg-[#121826] border border-[#1F2933] focus:border-[#2190ff] outline-none"
-                autoComplete="cc-name"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm text-white mb-2 font-medium">Numero do cartao</label>
-              <input
-                type="text"
-                value={cardNumber}
-                onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
-                placeholder="0000 0000 0000 0000"
-                maxLength={19}
-                className="w-full py-4 px-4 rounded-xl text-white bg-[#121826] border border-[#1F2933] focus:border-[#2190ff] outline-none font-mono tracking-wider"
-                inputMode="numeric"
-                autoComplete="cc-number"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+          {method === "pix" ? (
+            <>
               <div>
-                <label className="block text-sm text-white mb-2 font-medium">Validade</label>
+                <label htmlFor="pix-usd" className="mb-2 block text-sm text-[#81858c]">Valor em USD</label>
                 <input
-                  type="text"
-                  value={cardExpiry}
-                  onChange={(e) => setCardExpiry(formatExpiry(e.target.value))}
-                  placeholder="MM/AA"
-                  maxLength={5}
-                  className="w-full py-4 px-4 rounded-xl text-white bg-[#121826] border border-[#1F2933] focus:border-[#2190ff] outline-none font-mono"
-                  inputMode="numeric"
-                  autoComplete="cc-exp"
+                  id="pix-usd"
+                  value={pixAmountUsd}
+                  onChange={(e) => setPixAmountUsd(e.target.value.replace(/[^\d.,]/g, ""))}
+                  className="h-12 w-full rounded-lg bg-[#f3f5f7] px-4 text-sm outline-none"
+                  inputMode="decimal"
                 />
+                <p className="mt-2 text-xs text-[#81858c]">
+                  {fxQuote
+                    ? `Você paga R$ ${fmtBrl(pixAmountBrl)} · mín. US$ ${fmtUsd(minDepositUsd)}`
+                    : fxLoading
+                      ? "Buscando cotação..."
+                      : "Cotação indisponível"}
+                </p>
               </div>
               <div>
-                <label className="block text-sm text-white mb-2 font-medium">CVV</label>
+                <label htmlFor="pix-cpf" className="mb-2 block text-sm text-[#81858c]">CPF do titular</label>
                 <input
-                  type="text"
-                  value={cardCvv}
-                  onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  placeholder="000"
-                  maxLength={4}
-                  className="w-full py-4 px-4 rounded-xl text-white bg-[#121826] border border-[#1F2933] focus:border-[#2190ff] outline-none font-mono"
+                  id="pix-cpf"
+                  value={pixCpf}
+                  onChange={(e) => setPixCpf(formatCpf(e.target.value))}
+                  placeholder="000.000.000-00"
                   inputMode="numeric"
-                  autoComplete="cc-csc"
+                  autoComplete="off"
+                  className="h-12 w-full rounded-lg bg-[#f3f5f7] px-4 text-sm outline-none"
                 />
               </div>
-            </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <label htmlFor="card-amount" className="mb-2 block text-sm text-[#81858c]">Valor</label>
+                <input
+                  id="card-amount"
+                  value={amount}
+                  onChange={handleAmountChange}
+                  className="h-12 w-full rounded-lg bg-[#f3f5f7] px-4 text-sm outline-none"
+                  inputMode="numeric"
+                />
+              </div>
+              <input aria-label="Nome do titular" value={cardName} onChange={(e) => setCardName(e.target.value)} placeholder="Nome do titular" autoComplete="cc-name" className="h-12 w-full rounded-lg bg-[#f3f5f7] px-4 text-sm outline-none" />
+              <input aria-label="Número do cartão" value={cardNumber} onChange={(e) => setCardNumber(formatCardNumber(e.target.value))} placeholder="Número do cartão" inputMode="numeric" autoComplete="cc-number" className="h-12 w-full rounded-lg bg-[#f3f5f7] px-4 font-mono text-sm outline-none" />
+              <div className="grid grid-cols-2 gap-3">
+                <input aria-label="Validade" value={cardExpiry} onChange={(e) => setCardExpiry(formatExpiry(e.target.value))} placeholder="MM/AA" inputMode="numeric" autoComplete="cc-exp" className="h-12 rounded-lg bg-[#f3f5f7] px-4 font-mono text-sm outline-none" />
+                <input aria-label="CVV" value={cardCvv} onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="CVV" inputMode="numeric" autoComplete="cc-csc" className="h-12 rounded-lg bg-[#f3f5f7] px-4 font-mono text-sm outline-none" />
+              </div>
+              <input aria-label="CPF do titular" value={cardCpf} onChange={(e) => setCardCpf(formatCpf(e.target.value))} placeholder="CPF do titular" inputMode="numeric" className="h-12 w-full rounded-lg bg-[#f3f5f7] px-4 text-sm outline-none" />
+            </>
+          )}
 
-            <div>
-              <label className="block text-sm text-white mb-2 font-medium">CPF do titular</label>
-              <input
-                type="text"
-                value={cardCpf}
-                onChange={(e) => setCardCpf(formatCpf(e.target.value))}
-                placeholder="000.000.000-00"
-                maxLength={14}
-                className="w-full py-4 px-4 rounded-xl text-white bg-[#121826] border border-[#1F2933] focus:border-[#2190ff] outline-none font-mono"
-                inputMode="numeric"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Crypto deposit section */}
-        {method === "crypto" && (
-          <CryptoDeposit
-            minUsd={cryptoMinUsd}
-            cryptoType={cryptoType}
-            onCryptoTypeChange={setCryptoType}
-            amountUsd={cryptoAmountUsd}
-            onAmountUsdChange={setCryptoAmountUsd}
-            amountBrl={cryptoAmountBrl}
-            txHash={cryptoTxHash}
-            onTxHashChange={setCryptoTxHash}
-            showQR={showCryptoQR}
-            onShowQR={() => setShowCryptoQR(true)}
-            onBack={() => setShowCryptoQR(false)}
-            onSubmit={handleCryptoDeposit}
-            loading={cryptoLoading}
-            success={cryptoSuccess}
-            onFinish={() => router.push("/dashboard")}
-          />
-        )}
-
-        {/* Terms - only for PIX and Card */}
-        {method !== "crypto" && (
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5">
+          <div className="flex overflow-hidden rounded-lg bg-[#f3f5f7]">
             <input
-              type="checkbox"
-              checked={acceptTerms}
-              onChange={(e) => setAcceptTerms(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-white/20 bg-[#0B0F14] text-[#2190ff] focus:ring-[#2190ff] focus:ring-offset-0"
+              value={promoCode}
+              onChange={(e) => {
+                setPromoCode(e.target.value)
+                setPromoMsg(null)
+              }}
+              placeholder="Código promocional"
+              aria-label="Código promocional"
+              className="h-12 min-w-0 flex-1 bg-transparent px-4 text-sm outline-none"
             />
-            <span className="text-sm leading-relaxed text-white/70">
-              Concordo com os termos e condições deste depósito.
-            </span>
+            <button type="button" onClick={handleApplyPromo} className="px-4 text-sm font-semibold text-[#121214]">
+              Aplicar
+            </button>
+          </div>
+          {promoMsg ? <p className="text-xs text-[#81858c]">{promoMsg}</p> : null}
+
+          <label className="flex items-start gap-3 text-sm text-[#121214]">
+            <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-1" />
+            Concordo com os termos deste depósito.
           </label>
-        )}
 
-        {/* Deposit button - only for PIX and Card */}
-        {method !== "crypto" && (
           <button
+            type="button"
             onClick={method === "pix" ? handlePixDeposit : handleCardDeposit}
-            disabled={
-              !acceptTerms || isLoading || (method === "pix" ? !pixAmountValid : parseAmount() < 50)
-            }
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2190ff] py-3.5 font-semibold text-white transition-colors hover:bg-[#1a7ae6] disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={!acceptTerms || isLoading || (method === "pix" ? !pixAmountValid : parseAmount() < 50)}
+            className="inline-flex h-11 w-fit items-center gap-2 rounded-lg bg-[#121214] px-5 text-sm font-semibold text-white disabled:opacity-40"
           >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span>{method === "pix" ? "Gerando QR Code..." : "Processando..."}</span>
-              </>
-            ) : method === "pix" ? (
-              <span>
-                {pixAmountBrl > 0
-                  ? `Pagar R$ ${fmtBrl(pixAmountBrl)} · receber US$ ${fmtUsd(parsedPixUsd)}`
-                  : "Gerar PIX"}
-              </span>
-            ) : (
-              <span>Depositar via Cartao R$ {amount}</span>
-            )}
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {method === "pix" ? "Gerar PIX" : "Pagar com cartão"}
           </button>
-        )}
-
-        {/* Card security info */}
-        {method === "card" && (
-          <div className="bg-[#121826] border border-[#1F2933] rounded-xl p-4 space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full bg-[#2190ff] mt-2 flex-shrink-0" />
-              <div>
-                <p className="text-white text-sm font-medium">Processamento seguro</p>
-                <p className="text-[#9CA3AF] text-xs">Seus dados sao protegidos com criptografia de ponta a ponta</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full bg-[#2190ff] mt-2 flex-shrink-0" />
-              <div>
-                <p className="text-white text-sm font-medium">Aprovacao manual</p>
-                <p className="text-[#9CA3AF] text-xs">Depositos via cartao sao verificados e aprovados pela equipe</p>
-              </div>
-            </div>
-          </div>
-        )}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/8 pt-4 text-xs text-white/40">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Criptografia de ponta a ponta
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              Conexão SSL
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              Crédito após confirmação
-            </span>
-          </div>
         </div>
-      </main>
-    </div>
+      }
+    />
   )
 }
