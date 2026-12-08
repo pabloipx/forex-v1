@@ -2,12 +2,13 @@
 
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import useSWR from "swr"
-import { ArrowRight, Check, ChevronDown, Copy, Files, Landmark, Loader2 } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Files, Landmark, Loader2 } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { CRYPTO_OPTIONS, type CryptoType } from "@/lib/deposit/crypto"
 
-const ORANGE = "#f7a600"
+const BLUE = "#2190ff"
 const COIN_ORDER: CryptoType[] = ["btc", "eth", "usdt", "sol"]
 
 interface RecentDeposit {
@@ -99,15 +100,36 @@ export function ExchangeDeposit({
   refreshKey: number
   fiatPanel: ReactNode
 }) {
+  const router = useRouter()
   const selected = coin ? CRYPTO_OPTIONS[coin] : null
   const chains = selected ? [selected.network] : []
   const ready = Boolean(selected && chain)
+
+  function selectCoin(id: CryptoType) {
+    if (fiat) onToggleFiat()
+    onCoinChange(id)
+    onChainChange(null)
+  }
+
+  function selectPix() {
+    if (!fiat && pixEnabled) onToggleFiat()
+  }
 
   return (
     <div className="min-h-screen bg-white font-sans text-[#121214]">
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
         <header className="flex items-center justify-between gap-4">
-          <h1 className="text-balance text-3xl font-bold tracking-tight">Depósito</h1>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              aria-label="Voltar"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e6e8eb] text-[#121214] transition-colors hover:bg-[#f7f8fa]"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <h1 className="text-balance text-3xl font-bold tracking-tight">Depósito</h1>
+          </div>
           <button
             type="button"
             onClick={onToggleFiat}
@@ -124,9 +146,6 @@ export function ExchangeDeposit({
 
         <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
           <section>
-            {fiat ? (
-              fiatPanel
-            ) : (
               <ol className="flex flex-col">
                 <Step index={1} title="Escolher uma moeda para depositar" last={false}>
                   <label className="sr-only" htmlFor="deposit-coin">
@@ -135,16 +154,22 @@ export function ExchangeDeposit({
                   <div className="relative">
                     <select
                       id="deposit-coin"
-                      value={coin ?? ""}
+                      value={fiat ? "pix" : (coin ?? "")}
                       onChange={(e) => {
-                        const next = e.target.value as CryptoType
+                        const next = e.target.value
+                        if (next === "pix") {
+                          selectPix()
+                          return
+                        }
                         if (!next) return
-                        onCoinChange(next)
-                        onChainChange(null)
+                        selectCoin(next as CryptoType)
                       }}
-                      className={`h-12 w-full appearance-none rounded-lg bg-[#f3f5f7] px-4 pr-10 text-sm outline-none ${coin ? "text-[#121214]" : "text-[#81858c]"}`}
+                      className={`h-12 w-full appearance-none rounded-lg bg-[#f3f5f7] px-4 pr-10 text-sm outline-none ${fiat || coin ? "text-[#121214]" : "text-[#81858c]"}`}
                     >
                       <option value="">Selecione</option>
+                      <option value="pix" disabled={!pixEnabled}>
+                        PIX
+                      </option>
                       {COIN_ORDER.map((id) => CRYPTO_OPTIONS[id]).map((option) => (
                         <option key={option.id} value={option.id}>
                           {option.symbol}
@@ -154,19 +179,31 @@ export function ExchangeDeposit({
                     <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#81858c]" aria-hidden="true" />
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={fiat}
+                      onClick={selectPix}
+                      disabled={!pixEnabled && !fiat}
+                      title={pixEnabled || fiat ? undefined : "PIX indisponível no momento"}
+                      className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                        fiat ? "border-[#2190ff] bg-[#2190ff]/10 text-[#2190ff]" : "border-[#e6e8eb] bg-white hover:bg-[#f7f8fa]"
+                      }`}
+                    >
+                      <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-[#32BCAD] text-[9px] font-bold text-white">
+                        PIX
+                      </span>
+                      PIX
+                    </button>
                     {COIN_ORDER.map((id) => CRYPTO_OPTIONS[id]).map((option) => {
-                      const active = option.id === coin
+                      const active = !fiat && option.id === coin
                       return (
                         <button
                           key={option.id}
                           type="button"
                           aria-pressed={active}
-                          onClick={() => {
-                            onCoinChange(option.id)
-                            onChainChange(null)
-                          }}
+                          onClick={() => selectCoin(option.id)}
                           className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors ${
-                            active ? "border-[#121214] bg-[#f7f8fa]" : "border-[#e6e8eb] bg-white hover:bg-[#f7f8fa]"
+                            active ? "border-[#2190ff] bg-[#2190ff]/10 text-[#2190ff]" : "border-[#e6e8eb] bg-white hover:bg-[#f7f8fa]"
                           }`}
                         >
                           <CoinMark id={option.id} />
@@ -184,12 +221,19 @@ export function ExchangeDeposit({
                   <div className="relative">
                     <select
                       id="deposit-chain"
-                      value={chain ?? ""}
-                      disabled={!selected}
-                      onChange={(e) => onChainChange(e.target.value || null)}
-                      className={`h-12 w-full appearance-none rounded-lg bg-[#f3f5f7] px-4 pr-10 text-sm outline-none disabled:cursor-not-allowed ${chain ? "text-[#121214]" : "text-[#81858c]"}`}
+                      value={fiat ? "pix" : (chain ?? "")}
+                      disabled={!fiat && !selected}
+                      onChange={(e) => {
+                        if (e.target.value === "pix") {
+                          selectPix()
+                          return
+                        }
+                        onChainChange(e.target.value || null)
+                      }}
+                      className={`h-12 w-full appearance-none rounded-lg bg-[#f3f5f7] px-4 pr-10 text-sm outline-none disabled:cursor-not-allowed ${fiat || chain ? "text-[#121214]" : "text-[#81858c]"}`}
                     >
                       <option value="">Selecione uma chain</option>
+                      {fiat ? <option value="pix">PIX</option> : null}
                       {chains.map((network) => (
                         <option key={network} value={network}>
                           {network}
@@ -201,7 +245,9 @@ export function ExchangeDeposit({
                 </Step>
 
                 <Step index={3} title="Confirmar detalhes de depósito" last>
-                  {ready && selected ? (
+                  {fiat ? (
+                    fiatPanel
+                  ) : ready && selected ? (
                     <ConfirmDetails
                       coin={selected}
                       amountUsd={amountUsd}
@@ -224,7 +270,6 @@ export function ExchangeDeposit({
                   )}
                 </Step>
               </ol>
-            )}
             {fiat && error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
           </section>
 
@@ -253,13 +298,13 @@ export function ExchangeDeposit({
               </li>
               <li>
                 Depósitos ainda a serem creditados?{" "}
-                <Link href="/suporte" className="font-medium" style={{ color: ORANGE }}>
+                <Link href="/suporte" className="font-medium" style={{ color: BLUE }}>
                   Autoatendimento <ArrowRight className="inline h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </li>
               <li>
                 Status de depósito/saque de todas as moedas{" "}
-                <Link href="/transactions" className="font-medium" style={{ color: ORANGE }}>
+                <Link href="/transactions" className="font-medium" style={{ color: BLUE }}>
                   Descubra <ArrowRight className="inline h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </li>
@@ -480,7 +525,7 @@ function RecentDeposits({ refreshKey }: { refreshKey: number }) {
                       <button
                         type="button"
                         className="text-xs font-medium"
-                        style={{ color: ORANGE }}
+                        style={{ color: BLUE }}
                         onClick={() => navigator.clipboard.writeText(row.txid || "")}
                       >
                         Copiar Txid
@@ -503,7 +548,7 @@ function RecentDeposits({ refreshKey }: { refreshKey: number }) {
         </div>
       ) : null}
 
-      <Link href="/help" className="mt-2 inline-flex items-center gap-1 text-sm font-medium" style={{ color: ORANGE }}>
+      <Link href="/help" className="mt-2 inline-flex items-center gap-1 text-sm font-medium" style={{ color: BLUE }}>
         Saiba mais
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
