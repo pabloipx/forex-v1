@@ -17,7 +17,7 @@ const STATS = [
 function HeroPanel() {
   return (
     <aside className="relative hidden lg:flex lg:w-1/2 flex-col justify-between overflow-hidden bg-gray-900">
-      <Image src="/images/signup-hero.png" alt="" fill priority sizes="50vw" className="object-cover" />
+      <Image src="/images/signup-hero.webp" alt="" fill priority sizes="50vw" className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/20" aria-hidden />
 
       <h2 className="relative z-10 ml-auto max-w-md px-12 pt-16 text-right text-4xl font-normal leading-tight text-white text-balance">

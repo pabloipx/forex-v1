@@ -38,7 +38,7 @@ const THEMES: CardTheme[] = [
     muted: "#5b6477",
     strip: "#ffffff",
     logo: "/images/kryptobit-logo-dark.png",
-    rocket: "/images/pnl-rocket-light.png",
+    rocket: "/images/pnl-rocket-light.webp",
     blend: "multiply",
   },
   {
@@ -48,7 +48,7 @@ const THEMES: CardTheme[] = [
     muted: "#8b93a7",
     strip: "#121c30",
     logo: "/images/kryptobit-logo.png",
-    rocket: "/images/pnl-rocket.png",
+    rocket: "/images/pnl-rocket.webp",
     blend: "lighten",
   },
 ]

@@ -33,6 +33,7 @@ import { useCountUp } from "./use-count-up"
 interface Profile {
   full_name: string | null
   nickname: string | null
+  avatar_url?: string | null
   email: string
   kyc_status: string
   is_verified: boolean
@@ -75,6 +76,7 @@ export function useInvestAccount() {
     authenticated,
     name,
     email,
+    avatarUrl: profile?.avatar_url ?? null,
     verified: Boolean(profile && (profile.is_verified || profile.kyc_status === "approved")),
     balance: state?.balances?.real ?? state?.balance ?? 0,
   }
@@ -109,7 +111,7 @@ export function BalancePill() {
 
 export function AccountMenu() {
   const router = useRouter()
-  const { loading, authenticated, name, email, verified, balance } = useInvestAccount()
+  const { loading, authenticated, name, email, avatarUrl, verified, balance } = useInvestAccount()
   const [signingOut, setSigningOut] = useState(false)
 
   if (loading) return <span className="size-11 shrink-0 animate-pulse rounded-full bg-iv-card" aria-hidden />
@@ -143,7 +145,7 @@ export function AccountMenu() {
           className="group flex shrink-0 items-center gap-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-iv-sky"
         >
           <span className="relative flex size-11 items-center justify-center rounded-full bg-iv-blue text-sm font-bold text-iv-ink ring-2 ring-iv-blue/30 ring-offset-2 ring-offset-iv-bg transition-transform group-active:scale-95">
-            {initials}
+            {avatarUrl ? <img src={avatarUrl} alt="" className="size-full rounded-full object-cover" /> : initials}
             {verified && (
               <span className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-iv-bg">
                 <BadgeCheck className="size-4 text-iv-up" aria-hidden />
@@ -169,8 +171,8 @@ export function AccountMenu() {
         className="w-72 rounded-2xl border-iv-line bg-iv-card p-2 text-iv-ink shadow-2xl shadow-iv-blue/10"
       >
         <div className="flex items-center gap-3 px-2 py-2">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-iv-blue text-sm font-bold text-iv-ink">
-            {initials}
+          <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-iv-blue text-sm font-bold text-iv-ink">
+            {avatarUrl ? <img src={avatarUrl} alt="" className="size-full object-cover" /> : initials}
           </span>
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-semibold">{name}</span>

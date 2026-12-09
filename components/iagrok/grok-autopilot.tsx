@@ -295,7 +295,7 @@ export function GrokAutopilot({ enabled, rootRef }: { enabled: boolean; rootRef:
         className="fixed bottom-3 left-3 z-40 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border border-term-line bg-term-panel py-1 pl-1.5 pr-1 text-term-text shadow-lg phone-portrait:hidden"
       >
         <span className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-term-bg">
-          <Image src="/images/grok-mascot.png" alt="" fill sizes="32px" className="scale-[1.42] object-cover" />
+          <Image src="/images/grok-mascot.webp" alt="" fill sizes="32px" className="scale-[1.42] object-cover" />
         </span>
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="flex items-center gap-1.5 text-xs font-semibold">

@@ -233,7 +233,7 @@ export const GrokOrbit = memo(function GrokOrbit({
       {/* Mascote no centro */}
       <div className="absolute left-1/2 top-1/2 size-[19%] -translate-x-1/2 -translate-y-1/2">
         <div className={cn("relative size-full overflow-hidden rounded-full shadow-[0_10px_28px_rgba(15,23,42,0.28)] ring-4 ring-gk-card", running && "gk-breathe")}>
-          <Image src="/images/grok-mascot.png" alt="Grok Bot" fill sizes="120px" className="scale-[1.42] object-cover" priority />
+          <Image src="/images/grok-mascot.webp" alt="Grok Bot" fill sizes="120px" className="scale-[1.42] object-cover" priority />
         </div>
       </div>
 

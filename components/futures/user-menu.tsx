@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import useSWR from "swr"
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -66,9 +67,29 @@ function LinkGroup({ items }: { items: MenuLink[] }) {
   )
 }
 
+const profileFetcher = (url: string) => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+
+function Avatar({ src, initial, size }: { src: string | null; initial: string; size: string }) {
+  return src ? (
+    <img src={src} alt="" className={cn(size, "shrink-0 rounded-full object-cover")} />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={cn(size, "flex shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary")}
+    >
+      {initial}
+    </span>
+  )
+}
+
 export function UserMenu({ email, initial }: UserMenuProps) {
   const router = useRouter()
   const [signingOut, setSigningOut] = useState(false)
+  // Mesma chave usada pelas preferências de negociação: a tela não faz uma chamada a mais por causa da foto.
+  const { data } = useSWR<{ profile?: { avatar_url?: string | null } } | null>("/api/futures/profile", profileFetcher, {
+    revalidateOnFocus: false,
+  })
+  const avatarUrl = data?.profile?.avatar_url ?? null
 
   const signOut = async () => {
     setSigningOut(true)
@@ -85,12 +106,7 @@ export function UserMenu({ email, initial }: UserMenuProps) {
           aria-label="Abrir menu da conta"
           className="group flex items-center gap-1 rounded-full p-0.5 pr-1.5 text-term-muted outline-none transition-colors hover:bg-term-panel hover:text-term-text focus-visible:ring-2 focus-visible:ring-primary/50 data-[state=open]:bg-term-panel data-[state=open]:text-term-text"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary"
-          >
-            {initial}
-          </span>
+          <Avatar src={avatarUrl} initial={initial} size="size-8" />
           <ChevronDown
             className="hidden size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180 sm:block"
             aria-hidden="true"
@@ -104,12 +120,7 @@ export function UserMenu({ email, initial }: UserMenuProps) {
         className="w-64 rounded-xl border-term-line bg-term-panel p-1.5 text-term-text shadow-xl"
       >
         <DropdownMenuLabel className="flex items-center gap-3 px-2.5 py-2 font-normal">
-          <span
-            aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary"
-          >
-            {initial}
-          </span>
+          <Avatar src={avatarUrl} initial={initial} size="size-9" />
           <span className="flex min-w-0 flex-col">
             <span className="text-sm font-semibold text-term-text">Minha conta</span>
             <span className="truncate text-xs text-term-muted">{email ?? "—"}</span>
