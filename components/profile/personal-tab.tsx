@@ -52,7 +52,7 @@ const EXPERIENCE = [
 ] as const
 
 const inputCls =
-  "h-10 w-full rounded border border-[#e6e8eb] bg-[#f3f5f7] px-3 text-sm text-[#121214] outline-none focus:border-[#2190ff]"
+  "h-12 w-full rounded-lg border border-transparent bg-[#f3f5f7] px-4 text-base text-[#121214] outline-none focus:border-[#2190ff] md:text-sm"
 
 export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave: (p: Record<string, string | null>) => Promise<unknown> }) {
   const initial = () =>
@@ -79,14 +79,14 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6 rounded-md border border-[#e6e8eb] bg-white p-4 md:p-6">
+    <form onSubmit={submit} className="flex flex-col gap-6 rounded-xl border border-[#e6e8eb] bg-white p-4 md:p-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-semibold">Dados pessoais</h2>
         <p className="text-sm text-[#81858c]">Usados para verificação de identidade e saques.</p>
       </div>
 
       <div
-        className={`flex flex-col gap-3 rounded border p-3 ${completion.complete ? "border-long/40 bg-long/5" : "border-[#e6e8eb] bg-[#f3f5f7]"}`}
+        className={`flex flex-col gap-3 rounded-lg border p-3 ${completion.complete ? "border-[#16a34a]/40 bg-[#16a34a]/5" : "border-[#e6e8eb] bg-[#f7f8fa]"}`}
       >
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-medium">
@@ -94,7 +94,7 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
           </p>
           <span className={`font-mono text-xs ${completion.complete ? "text-[#16a34a]" : "text-[#81858c]"}`}>{completion.percent}%</span>
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-[#f3f5f7]">
+        <div className="h-1.5 overflow-hidden rounded-full bg-[#e6e8eb]">
           <div className="h-full rounded-full bg-[#121214] transition-all" style={{ width: `${completion.percent}%` }} />
         </div>
         {!completion.complete && (
@@ -163,14 +163,14 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
           type="button"
           disabled={!dirty || saving}
           onClick={() => setForm(initial())}
-          className="rounded px-4 py-2 text-sm text-[#81858c] hover:text-[#121214] disabled:opacity-40"
+          className="h-11 rounded-lg px-4 text-sm text-[#81858c] hover:text-[#121214] disabled:opacity-40"
         >
           Descartar
         </button>
         <button
           type="submit"
           disabled={!dirty || saving}
-          className="rounded bg-[#121214] px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+          className="h-11 rounded-lg bg-[#121214] px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
         >
           {saving ? "Salvando..." : "Salvar alterações"}
         </button>

@@ -1,4 +1,5 @@
 import "server-only"
+import { randomUUID } from "node:crypto"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/supabase/env"
@@ -17,6 +18,7 @@ export interface UserProfileData {
   email: string
   full_name: string | null
   nickname: string | null
+  avatar_url: string | null
   phone: string | null
   document_number: string | null
   birth_date: string | null
@@ -112,6 +114,7 @@ function testProfile() {
     email: TEST_EMAIL,
     full_name: "Administrador Teste",
     nickname: "admin",
+    avatar_url: null,
     phone: null,
     document_number: null,
     birth_date: null,
@@ -132,7 +135,37 @@ function testProfile() {
 }
 
 const COLUMNS =
-  "id, email, full_name, nickname, phone, document_number, birth_date, country, address_line, city, state, postal_code, occupation, trading_experience, kyc_status, is_verified, created_at, last_login_at, preferences"
+  "id, email, full_name, nickname, avatar_url, phone, document_number, birth_date, country, address_line, city, state, postal_code, occupation, trading_experience, kyc_status, is_verified, created_at, last_login_at, preferences"
+
+const AVATAR_BUCKET = "avatars"
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+type AdminDb = ReturnType<typeof createAdminClient>
+
+// A coluna avatar_url fica em uma tabela que o próprio cliente consegue editar; só é devolvida a
+// URL que aponta para a pasta do usuário no bucket de avatares, nunca um endereço arbitrário.
+function ownAvatarUrl(db: AdminDb, userId: string, url: unknown): string | null {
+  if (typeof url !== "string" || !url) return null
+  const prefix = db.storage.from(AVATAR_BUCKET).getPublicUrl(`${userId}/`).data.publicUrl
+  return url.startsWith(prefix) ? url : null
+}
+
+// O formato é identificado pelos primeiros bytes, para um arquivo renomeado não passar por imagem.
+function detectAvatarImage(b: Uint8Array): { ext: string; type: string } | null {
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { ext: "png", type: "image/png" }
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ext: "jpg", type: "image/jpeg" }
+  const riff = String.fromCharCode(...b.slice(0, 4))
+  const webp = String.fromCharCode(...b.slice(8, 12))
+  if (riff === "RIFF" && webp === "WEBP") return { ext: "webp", type: "image/webp" }
+  return null
+}
+
+async function pruneAvatarFiles(db: AdminDb, userId: string, keep?: string) {
+  const bucket = db.storage.from(AVATAR_BUCKET)
+  const { data } = await bucket.list(userId, { limit: 100 })
+  const stale = (data ?? []).map((f) => `${userId}/${f.name}`).filter((p) => p !== keep)
+  if (stale.length) await bucket.remove(stale)
+}
 
 export async function getProfile(user: { id: string; email?: string }): Promise<UserProfileData> {
   if (isTestModeEnabled()) return { ...testProfile(), testMode: true }
@@ -144,6 +177,7 @@ export async function getProfile(user: { id: string; email?: string }): Promise<
     ...(row as unknown as UserProfileData),
     id: user.id,
     email: (row.email as string) || user.email || "",
+    avatar_url: ownAvatarUrl(db, user.id, row.avatar_url),
     kyc_status: (row.kyc_status as string) || "pending",
     is_verified: !!row.is_verified,
     preferences: normalizePrefs(row.preferences),
@@ -167,6 +201,50 @@ export async function updateProfile(user: { id: string; email?: string }, input:
     .from("profiles")
     .upsert({ id: user.id, email: current.email, ...fields, ...(preferences ? { preferences } : {}), updated_at: new Date().toISOString() })
   if (error) throw new TradingError("Não foi possível salvar o perfil", 500)
+  return getProfile(user)
+}
+
+export async function setAvatar(user: { id: string; email?: string }, bytes: Uint8Array) {
+  if (isTestModeEnabled()) throw new TradingError("Foto de perfil indisponível no modo teste (sem banco de dados)")
+  if (bytes.byteLength === 0) throw new TradingError("Arquivo vazio")
+  if (bytes.byteLength > AVATAR_MAX_BYTES) throw new TradingError("Imagem muito grande. Máximo 2 MB.")
+  const image = detectAvatarImage(bytes)
+  if (!image) throw new TradingError("Formato não suportado. Use PNG, JPG ou WEBP.")
+
+  const db = createAdminClient()
+  const bucket = db.storage.from(AVATAR_BUCKET)
+  const path = `${user.id}/${randomUUID()}.${image.ext}`
+  const { error: uploadError } = await bucket.upload(path, bytes, {
+    contentType: image.type,
+    cacheControl: "31536000",
+    upsert: false,
+  })
+  if (uploadError) throw new TradingError("Não foi possível enviar a foto", 500)
+
+  const current = await getProfile(user)
+  const { error } = await db.from("profiles").upsert({
+    id: user.id,
+    email: current.email,
+    avatar_url: bucket.getPublicUrl(path).data.publicUrl,
+    updated_at: new Date().toISOString(),
+  })
+  if (error) {
+    await bucket.remove([path])
+    throw new TradingError("Não foi possível salvar a foto", 500)
+  }
+  await pruneAvatarFiles(db, user.id, path)
+  return getProfile(user)
+}
+
+export async function removeAvatar(user: { id: string; email?: string }) {
+  if (isTestModeEnabled()) throw new TradingError("Foto de perfil indisponível no modo teste (sem banco de dados)")
+  const db = createAdminClient()
+  const { error } = await db
+    .from("profiles")
+    .update({ avatar_url: null, updated_at: new Date().toISOString() })
+    .eq("id", user.id)
+  if (error) throw new TradingError("Não foi possível remover a foto", 500)
+  await pruneAvatarFiles(db, user.id)
   return getProfile(user)
 }
 

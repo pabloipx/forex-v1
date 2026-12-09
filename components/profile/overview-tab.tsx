@@ -1,7 +1,5 @@
 "use client"
 
-import Link from "next/link"
-import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
 import { KycCard } from "./kyc-card"
 import { cn } from "@/lib/utils"
 import { useFuturesState } from "@/hooks/use-futures"
@@ -59,30 +57,30 @@ function AccountCard({ mode }: { mode: AccountMode }) {
   ]
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-[#e6e8eb] bg-white p-4">
+    <section className="flex flex-col gap-4 rounded-xl border border-[#e6e8eb] bg-white p-4 md:p-5">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Conta {mode === "real" ? "Real" : "Demo"}</h3>
         <span
           className={cn(
-            "rounded px-2 py-0.5 text-[11px] font-medium",
+            "rounded-full px-2.5 py-0.5 text-xs font-medium",
             mode === "real" ? "bg-[#2190ff]/10 text-[#2190ff]" : "bg-[#f3f5f7] text-[#81858c]",
           )}
         >
-          {mode === "real" ? "REAL" : "DEMO"}
+          {mode === "real" ? "Real" : "Demo"}
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-3">
-        <div>
-          <p className="text-xs text-[#81858c]">Saldo disponível</p>
-          <p className="font-mono text-lg font-semibold tabular-nums">{usd(balance)}</p>
-        </div>
-        <div>
+      <div>
+        <p className="text-xs text-[#81858c]">Saldo disponível</p>
+        <p className="font-mono text-2xl font-semibold tabular-nums">{usd(balance)}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg bg-[#f7f8fa] p-3">
           <p className="text-xs text-[#81858c]">Margem em uso</p>
-          <p className="font-mono text-lg tabular-nums">{usd(margin)}</p>
+          <p className="font-mono text-base tabular-nums">{usd(margin)}</p>
         </div>
-        <div>
+        <div className="rounded-lg bg-[#f7f8fa] p-3">
           <p className="text-xs text-[#81858c]">Posições abertas</p>
-          <p className="font-mono text-lg tabular-nums">{positions.length}</p>
+          <p className="font-mono text-base tabular-nums">{positions.length}</p>
         </div>
       </div>
       <dl className="grid grid-cols-1 gap-x-6 border-t border-[#e6e8eb] pt-3 sm:grid-cols-2">
@@ -98,7 +96,7 @@ function AccountCard({ mode }: { mode: AccountMode }) {
   )
 }
 
-export function OverviewTab({ profile }: { profile: ProfileData }) {
+export function OverviewTab({ profile, onEditProfile }: { profile: ProfileData; onEditProfile: () => void }) {
   const missing = (
     [
       ["full_name", "Nome completo"],
@@ -113,40 +111,38 @@ export function OverviewTab({ profile }: { profile: ProfileData }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <KycCard status={profile.kyc_status} isVerified={profile.is_verified} />
-        <div className="flex flex-col gap-2 rounded-xl border border-[#e6e8eb] bg-white p-4">
+        <section aria-labelledby="signup-title" className="flex flex-col gap-3 rounded-xl border border-[#e6e8eb] bg-white p-4">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold">Cadastro</p>
+            <h3 id="signup-title" className="text-sm font-semibold">
+              Cadastro
+            </h3>
             <span className="font-mono text-sm tabular-nums">{completion}%</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-[#f3f5f7]" role="progressbar" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full bg-[#121214]" style={{ width: `${completion}%` }} />
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-[#f3f5f7]"
+            role="progressbar"
+            aria-label="Cadastro preenchido"
+            aria-valuenow={completion}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div className="h-full rounded-full bg-[#121214]" style={{ width: `${completion}%` }} />
           </div>
-          <p className="text-xs text-[#81858c] text-pretty">
-            {missing.length ? `Falta: ${missing.map(([, l]) => l).join(", ")}` : "Cadastro completo"}
+          <p className="text-xs leading-relaxed text-[#81858c] text-pretty">
+            {missing.length ? `Falta: ${missing.map(([, l]) => l).join(", ")}` : "Cadastro completo. Saques liberados após a verificação."}
           </p>
-        </div>
-        <div className="flex flex-col gap-2 rounded-xl border border-[#e6e8eb] bg-white p-4">
-          <p className="text-sm font-semibold">Movimentar saldo</p>
-          <div className="flex gap-2">
-            <Link
-              href="/deposit"
-              className="flex flex-1 items-center justify-center gap-1.5 rounded bg-[#121214] px-3 py-2 text-sm font-semibold text-white hover:opacity-90"
+          {missing.length > 0 && (
+            <button
+              type="button"
+              onClick={onEditProfile}
+              className="mt-auto flex h-11 items-center justify-center rounded-lg bg-[#121214] px-4 text-sm font-semibold text-white hover:opacity-90"
             >
-              <ArrowDownToLine className="size-4" aria-hidden /> Depositar
-            </Link>
-            <Link
-              href="/withdraw"
-              className="flex flex-1 items-center justify-center gap-1.5 rounded bg-[#f3f5f7] px-3 py-2 text-sm font-semibold hover:bg-[#e6e8eb]"
-            >
-              <ArrowUpFromLine className="size-4" aria-hidden /> Sacar
-            </Link>
-          </div>
-          <Link href="/transactions" className="text-xs text-[#81858c] hover:text-[#121214]">
-            Ver histórico de transações
-          </Link>
-        </div>
+              Completar cadastro
+            </button>
+          )}
+        </section>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <AccountCard mode="real" />

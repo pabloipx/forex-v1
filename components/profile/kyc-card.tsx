@@ -38,8 +38,8 @@ const STAGE_CONFIG: Record<
   review: {
     label: "Em análise",
     description: "Recebemos seus documentos. A análise costuma levar até 24 horas.",
-    badge: "bg-pending/15 text-pending",
-    iconWrap: "bg-pending/15 text-pending",
+    badge: "bg-[#c2410c]/10 text-[#c2410c]",
+    iconWrap: "bg-[#c2410c]/10 text-[#c2410c]",
     Icon: Clock,
     cta: "Ver envio",
     step: 1,
@@ -55,8 +55,8 @@ const STAGE_CONFIG: Record<
   rejected: {
     label: "Rejeitada",
     description: "Não foi possível validar seus documentos. Envie novamente.",
-    badge: "bg-short/15 text-[#dc2626]",
-    iconWrap: "bg-short/15 text-[#dc2626]",
+    badge: "bg-[#dc2626]/10 text-[#dc2626]",
+    iconWrap: "bg-[#dc2626]/10 text-[#dc2626]",
     Icon: ShieldX,
     cta: "Reenviar documentos",
     step: 1,
@@ -73,7 +73,7 @@ export function KycCard({ status, isVerified }: { status: string; isVerified: bo
   return (
     <section
       aria-labelledby="kyc-title"
-      className="flex flex-col gap-4 rounded-md border border-[#e6e8eb] bg-white p-4"
+      className="flex flex-col gap-4 rounded-xl border border-[#e6e8eb] bg-white p-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -99,7 +99,7 @@ export function KycCard({ status, isVerified }: { status: string; isVerified: bo
               <span
                 className={cn(
                   "h-1 rounded-full",
-                  done ? "bg-long" : failed ? "bg-short" : current ? "bg-[#121214]" : "bg-[#f3f5f7]",
+                  done ? "bg-[#16a34a]" : failed ? "bg-[#dc2626]" : current ? "bg-[#121214]" : "bg-[#e6e8eb]",
                 )}
               />
               <span
@@ -120,7 +120,7 @@ export function KycCard({ status, isVerified }: { status: string; isVerified: bo
         <Link
           href="/kyc"
           className={cn(
-            "group mt-auto flex items-center justify-center gap-1.5 rounded px-3 py-2 text-sm font-semibold transition-opacity",
+            "group mt-auto flex h-11 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition-opacity",
             stage === "review"
               ? "bg-[#f3f5f7] text-[#121214] hover:bg-[#e6e8eb]"
               : "bg-[#121214] text-white hover:opacity-90",

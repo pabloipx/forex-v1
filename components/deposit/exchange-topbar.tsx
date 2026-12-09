@@ -27,6 +27,7 @@ interface ProfileResponse {
     email?: string
     full_name?: string | null
     nickname?: string | null
+    avatar_url?: string | null
   }
 }
 
@@ -126,9 +127,13 @@ export function ExchangeTopbar() {
             onClick={() => setOpen(open === "profile" ? null : "profile")}
             className="flex h-9 w-9 items-center justify-center rounded-full text-[#81858c] hover:bg-[#f7f8fa]"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef0f3]">
-              <User className="h-4 w-4" aria-hidden="true" />
-            </span>
+            {profileData?.profile?.avatar_url ? (
+              <img src={profileData.profile.avatar_url} alt="" className="h-7 w-7 rounded-full object-cover" />
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef0f3]">
+                <User className="h-4 w-4" aria-hidden="true" />
+              </span>
+            )}
           </button>
           {open === "profile" ? (
             <Menu onClose={() => setOpen(null)} align="end">

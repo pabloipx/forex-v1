@@ -8,6 +8,7 @@ export interface ProfileData {
   email: string
   full_name: string | null
   nickname: string | null
+  avatar_url: string | null
   phone: string | null
   document_number: string | null
   birth_date: string | null
@@ -57,11 +58,26 @@ export function useProfile() {
     await mutate({ profile: json.profile }, { revalidate: false })
     return json.profile as ProfileData
   }
+  const avatarRequest = async (init: RequestInit, fallback: string) => {
+    const res = await fetch("/api/futures/profile/avatar", init)
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(json.error ?? fallback)
+    await mutate({ profile: json.profile }, { revalidate: false })
+  }
+  const uploadAvatar = (image: Blob) => {
+    const body = new FormData()
+    body.append("file", image, "avatar.jpg")
+    return avatarRequest({ method: "POST", body }, "Falha ao enviar a foto")
+  }
+  const removeAvatar = () => avatarRequest({ method: "DELETE" }, "Falha ao remover a foto")
+
   return {
     profile: data?.profile,
     unauthorized: (error as HttpError | undefined)?.status === 401,
     error,
     isLoading,
     save,
+    uploadAvatar,
+    removeAvatar,
   }
 }
