@@ -11,7 +11,7 @@ const LEVERAGES = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500]
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded border border-term-line p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded border border-[#e6e8eb] p-0.5">
       {options.map(([v, l]) => (
         <button
           key={v}
@@ -21,7 +21,7 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
           onClick={() => onChange(v)}
           className={cn(
             "rounded px-3 py-1.5 text-sm",
-            value === v ? "bg-term-line font-semibold text-term-text" : "text-term-muted hover:text-term-text",
+            value === v ? "bg-[#f3f5f7] font-semibold text-[#121214]" : "text-[#81858c] hover:text-[#121214]",
           )}
         >
           {l}
@@ -33,10 +33,10 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
 
 function Row({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border-b border-term-line py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 border-b border-[#e6e8eb] py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-col gap-0.5">
         <p className="text-sm font-medium">{title}</p>
-        <p className="text-sm text-term-muted text-pretty">{desc}</p>
+        <p className="text-sm text-[#81858c] text-pretty">{desc}</p>
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -66,10 +66,10 @@ export function PreferencesTab({
   }
 
   return (
-    <section aria-busy={saving} className="flex flex-col rounded-md border border-term-line bg-term-panel p-4 md:p-6">
+    <section aria-busy={saving} className="flex flex-col rounded-md border border-[#e6e8eb] bg-white p-4 md:p-6">
       <div className="flex flex-col gap-1 pb-2">
         <h2 className="text-base font-semibold">Preferências de trading</h2>
-        <p className="text-sm text-term-muted">Aplicadas automaticamente na negociação de futuros ao abrir um mercado.</p>
+        <p className="text-sm text-[#81858c]">Aplicadas automaticamente na negociação de futuros ao abrir um mercado.</p>
       </div>
       <Row title="Conta padrão" desc="Conta selecionada ao abrir a negociação.">
         <Segmented
@@ -98,7 +98,7 @@ export function PreferencesTab({
           aria-label="Alavancagem padrão"
           value={prefs.defaultLeverage}
           onChange={(e) => update({ defaultLeverage: Number(e.target.value) })}
-          className="h-9 rounded border border-term-line bg-term-bg px-3 font-mono text-sm text-term-text outline-none focus:border-primary"
+          className="h-9 rounded border border-[#e6e8eb] bg-[#f3f5f7] px-3 font-mono text-sm text-[#121214] outline-none focus:border-[#2190ff]"
         >
           {LEVERAGES.map((l) => (
             <option key={l} value={l}>

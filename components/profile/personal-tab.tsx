@@ -52,7 +52,7 @@ const EXPERIENCE = [
 ] as const
 
 const inputCls =
-  "h-10 w-full rounded border border-term-line bg-term-bg px-3 text-sm text-term-text outline-none focus:border-primary"
+  "h-10 w-full rounded border border-[#e6e8eb] bg-[#f3f5f7] px-3 text-sm text-[#121214] outline-none focus:border-[#2190ff]"
 
 export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave: (p: Record<string, string | null>) => Promise<unknown> }) {
   const initial = () =>
@@ -79,28 +79,28 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6 rounded-md border border-term-line bg-term-panel p-4 md:p-6">
+    <form onSubmit={submit} className="flex flex-col gap-6 rounded-md border border-[#e6e8eb] bg-white p-4 md:p-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-semibold">Dados pessoais</h2>
-        <p className="text-sm text-term-muted">Usados para verificação de identidade e saques.</p>
+        <p className="text-sm text-[#81858c]">Usados para verificação de identidade e saques.</p>
       </div>
 
       <div
-        className={`flex flex-col gap-3 rounded border p-3 ${completion.complete ? "border-long/40 bg-long/5" : "border-term-line bg-term-bg"}`}
+        className={`flex flex-col gap-3 rounded border p-3 ${completion.complete ? "border-long/40 bg-long/5" : "border-[#e6e8eb] bg-[#f3f5f7]"}`}
       >
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-medium">
             {completion.complete ? "Cadastro completo — saques liberados" : "Complete o cadastro para liberar saques"}
           </p>
-          <span className={`font-mono text-xs ${completion.complete ? "text-long" : "text-term-muted"}`}>{completion.percent}%</span>
+          <span className={`font-mono text-xs ${completion.complete ? "text-[#16a34a]" : "text-[#81858c]"}`}>{completion.percent}%</span>
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-term-line">
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${completion.percent}%` }} />
+        <div className="h-1.5 overflow-hidden rounded-full bg-[#f3f5f7]">
+          <div className="h-full rounded-full bg-[#121214] transition-all" style={{ width: `${completion.percent}%` }} />
         </div>
         {!completion.complete && (
           <ul className="flex flex-wrap gap-1.5">
             {completion.issues.map((i) => (
-              <li key={i.key} className="rounded bg-term-panel px-2 py-0.5 text-xs text-term-muted">
+              <li key={i.key} className="rounded bg-white px-2 py-0.5 text-xs text-[#81858c]">
                 {`${i.label}: ${i.problem}`}
               </li>
             ))}
@@ -110,14 +110,14 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 sm:col-span-2">
-          <span className="text-xs text-term-muted">E-mail</span>
+          <span className="text-xs text-[#81858c]">E-mail</span>
           <input value={profile.email} disabled className={`${inputCls} opacity-60`} />
         </label>
         {FIELDS.map((f) => (
           <label key={f.key} className={`flex flex-col gap-1.5 ${f.span ? "sm:col-span-2" : ""}`}>
-            <span className="text-xs text-term-muted">
+            <span className="text-xs text-[#81858c]">
               {f.label}
-              {REQUIRED.has(f.key) && <span className="text-short">{" *"}</span>}
+              {REQUIRED.has(f.key) && <span className="text-[#dc2626]">{" *"}</span>}
             </span>
             <input
               type={f.type ?? "text"}
@@ -132,7 +132,7 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
           </label>
         ))}
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs text-term-muted">País</span>
+          <span className="text-xs text-[#81858c]">País</span>
           <select value={form.country} onChange={(e) => setForm((s) => ({ ...s, country: e.target.value }))} className={inputCls}>
             <option value="">Selecione</option>
             {COUNTRIES.map(([v, l]) => (
@@ -143,7 +143,7 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
           </select>
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs text-term-muted">Experiência com trading</span>
+          <span className="text-xs text-[#81858c]">Experiência com trading</span>
           <select
             value={form.trading_experience || "beginner"}
             onChange={(e) => setForm((s) => ({ ...s, trading_experience: e.target.value }))}
@@ -158,19 +158,19 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
         </label>
       </div>
 
-      <div className="flex items-center justify-end gap-3 border-t border-term-line pt-4">
+      <div className="flex items-center justify-end gap-3 border-t border-[#e6e8eb] pt-4">
         <button
           type="button"
           disabled={!dirty || saving}
           onClick={() => setForm(initial())}
-          className="rounded px-4 py-2 text-sm text-term-muted hover:text-term-text disabled:opacity-40"
+          className="rounded px-4 py-2 text-sm text-[#81858c] hover:text-[#121214] disabled:opacity-40"
         >
           Descartar
         </button>
         <button
           type="submit"
           disabled={!dirty || saving}
-          className="rounded bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-40"
+          className="rounded bg-[#121214] px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
         >
           {saving ? "Salvando..." : "Salvar alterações"}
         </button>

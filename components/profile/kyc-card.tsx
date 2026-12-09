@@ -29,8 +29,8 @@ const STAGE_CONFIG: Record<
   idle: {
     label: "Não iniciada",
     description: "Verifique sua identidade para liberar saques e limites maiores.",
-    badge: "bg-primary/15 text-primary",
-    iconWrap: "bg-primary/15 text-primary",
+    badge: "bg-[#2190ff]/10 text-[#2190ff]",
+    iconWrap: "bg-[#2190ff]/10 text-[#2190ff]",
     Icon: ShieldAlert,
     cta: "Verificar identidade",
     step: 0,
@@ -47,16 +47,16 @@ const STAGE_CONFIG: Record<
   approved: {
     label: "Verificada",
     description: "Identidade confirmada. Todos os recursos da conta estão liberados.",
-    badge: "bg-long/15 text-long",
-    iconWrap: "bg-long/15 text-long",
+    badge: "bg-[#16a34a]/10 text-[#16a34a]",
+    iconWrap: "bg-[#16a34a]/10 text-[#16a34a]",
     Icon: ShieldCheck,
     step: 2,
   },
   rejected: {
     label: "Rejeitada",
     description: "Não foi possível validar seus documentos. Envie novamente.",
-    badge: "bg-short/15 text-short",
-    iconWrap: "bg-short/15 text-short",
+    badge: "bg-short/15 text-[#dc2626]",
+    iconWrap: "bg-short/15 text-[#dc2626]",
     Icon: ShieldX,
     cta: "Reenviar documentos",
     step: 1,
@@ -73,7 +73,7 @@ export function KycCard({ status, isVerified }: { status: string; isVerified: bo
   return (
     <section
       aria-labelledby="kyc-title"
-      className="flex flex-col gap-4 rounded-md border border-term-line bg-term-panel p-4"
+      className="flex flex-col gap-4 rounded-md border border-[#e6e8eb] bg-white p-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -87,7 +87,7 @@ export function KycCard({ status, isVerified }: { status: string; isVerified: bo
         <span className={cn("shrink-0 rounded px-2 py-0.5 text-[11px] font-medium", cfg.badge)}>{cfg.label}</span>
       </div>
 
-      <p className="text-xs leading-relaxed text-term-muted text-pretty">{cfg.description}</p>
+      <p className="text-xs leading-relaxed text-[#81858c] text-pretty">{cfg.description}</p>
 
       <ol className="flex items-center gap-2" aria-label="Etapas da verificação">
         {STEPS.map((name, i) => {
@@ -99,16 +99,16 @@ export function KycCard({ status, isVerified }: { status: string; isVerified: bo
               <span
                 className={cn(
                   "h-1 rounded-full",
-                  done ? "bg-long" : failed ? "bg-short" : current ? "bg-primary" : "bg-term-line",
+                  done ? "bg-long" : failed ? "bg-short" : current ? "bg-[#121214]" : "bg-[#f3f5f7]",
                 )}
               />
               <span
                 className={cn(
                   "flex items-center gap-1 text-[11px]",
-                  done || current ? "text-term-text" : "text-term-muted",
+                  done || current ? "text-[#121214]" : "text-[#81858c]",
                 )}
               >
-                {done && <Check className="size-3 text-long" aria-hidden />}
+                {done && <Check className="size-3 text-[#16a34a]" aria-hidden />}
                 {name}
               </span>
             </li>
@@ -122,8 +122,8 @@ export function KycCard({ status, isVerified }: { status: string; isVerified: bo
           className={cn(
             "group mt-auto flex items-center justify-center gap-1.5 rounded px-3 py-2 text-sm font-semibold transition-opacity",
             stage === "review"
-              ? "bg-term-line text-term-text hover:bg-term-line/70"
-              : "bg-primary text-primary-foreground hover:opacity-90",
+              ? "bg-[#f3f5f7] text-[#121214] hover:bg-[#e6e8eb]"
+              : "bg-[#121214] text-white hover:opacity-90",
           )}
         >
           {cfg.cta}

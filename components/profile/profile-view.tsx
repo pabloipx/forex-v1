@@ -4,7 +4,8 @@ import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Toaster } from "sonner"
-import { BadgeCheck, ChevronLeft, LayoutGrid, SlidersHorizontal, UserRound, KeyRound } from "lucide-react"
+import { BadgeCheck, LayoutGrid, SlidersHorizontal, UserRound, KeyRound } from "lucide-react"
+import { ExchangeTopbar } from "@/components/deposit/exchange-topbar"
 import { cn } from "@/lib/utils"
 import { useProfile } from "./use-profile"
 import { OverviewTab } from "./overview-tab"
@@ -30,40 +31,33 @@ export function ProfileView() {
   const initials = name.slice(0, 2).toUpperCase()
 
   return (
-    <div className="min-h-dvh bg-term-bg text-term-text">
-      <header className="flex h-12 items-center justify-between border-b border-term-line px-4">
-        <Link href="/futures" className="flex items-center gap-1 text-sm text-term-muted hover:text-term-text">
-          <ChevronLeft className="size-4" aria-hidden /> Voltar
-        </Link>
-        <span className="text-lg font-extrabold tracking-tight">
-          Krypto<span className="text-[#2190FF]">bit</span>
-        </span>
-      </header>
+    <div className="min-h-dvh bg-white font-sans text-[#121214]">
+      <ExchangeTopbar />
 
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
-        {isLoading && <p className="text-sm text-term-muted">Carregando perfil...</p>}
+        {isLoading && <p className="text-sm text-[#81858c]">Carregando perfil...</p>}
         {unauthorized && (
-          <div className="flex flex-col items-center gap-3 rounded-md border border-term-line bg-term-panel p-10 text-center">
-            <p className="text-sm text-term-muted">Faça login para acessar seu perfil.</p>
-            <Link href="/auth/login" className="rounded bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground">
+          <div className="flex flex-col items-center gap-3 rounded-md border border-[#e6e8eb] bg-white p-10 text-center">
+            <p className="text-sm text-[#81858c]">Faça login para acessar seu perfil.</p>
+            <Link href="/auth/login" className="rounded bg-[#121214] px-5 py-2 text-sm font-semibold text-white">
               Entrar
             </Link>
           </div>
         )}
-        {error && !unauthorized && <p className="text-sm text-short">{(error as Error).message}</p>}
+        {error && !unauthorized && <p className="text-sm text-[#dc2626]">{(error as Error).message}</p>}
 
         {profile && (
           <>
             <div className="flex flex-wrap items-center gap-4">
-              <div className="flex size-14 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground" aria-hidden>
+              <div className="flex size-14 items-center justify-center rounded-full bg-[#121214] text-lg font-bold text-white" aria-hidden>
                 {initials}
               </div>
               <div className="flex min-w-0 flex-col gap-0.5">
                 <h1 className="flex items-center gap-2 text-xl font-semibold">
                   <span className="truncate">{profile.full_name || name}</span>
-                  {profile.kyc_status === "approved" && <BadgeCheck className="size-5 text-long" aria-label="Verificado" />}
+                  {profile.kyc_status === "approved" && <BadgeCheck className="size-5 text-[#16a34a]" aria-label="Verificado" />}
                 </h1>
-                <p className="truncate text-sm text-term-muted">
+                <p className="truncate text-sm text-[#81858c]">
                   {profile.email}
                   {profile.testMode && " · modo teste"}
                 </p>
@@ -80,7 +74,7 @@ export function ProfileView() {
                     aria-current={tab === id ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-2 whitespace-nowrap rounded px-3 py-2 text-left text-sm",
-                      tab === id ? "bg-term-panel font-semibold text-term-text" : "text-term-muted hover:text-term-text",
+                      tab === id ? "bg-[#f3f5f7] font-semibold text-[#121214]" : "text-[#81858c] hover:text-[#121214]",
                     )}
                   >
                     <Icon className="size-4" aria-hidden />
@@ -98,7 +92,7 @@ export function ProfileView() {
           </>
         )}
       </main>
-      <Toaster theme="dark" position="top-center" richColors />
+      <Toaster theme="light" position="top-center" richColors />
     </div>
   )
 }

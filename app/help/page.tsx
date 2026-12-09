@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { ExchangeTopbar } from "@/components/deposit/exchange-topbar"
 import {
   ChevronLeft,
   ChevronDown,
@@ -13,7 +14,6 @@ import {
   Shield,
   CreditCard,
   TrendingUp,
-  ExternalLink,
 } from "lucide-react"
 
 interface FAQItem {
@@ -99,101 +99,99 @@ export default function HelpPage() {
   const filteredFAQs = selectedCategory === "all" ? faqs : faqs.filter((faq) => faq.category === selectedCategory)
 
   return (
-    <div className="min-h-screen bg-[#0B0F14]">
-      {/* Header */}
-      <div className="sticky top-0 z-10 px-4 py-4 flex items-center gap-3 border-b border-[#1F2933] bg-[#0B0F14]">
-        <button onClick={() => router.back()} className="p-2 -ml-2">
-          <ChevronLeft className="w-6 h-6 text-white" />
+    <div className="min-h-screen bg-white font-sans text-[#121214]">
+      <ExchangeTopbar />
+      <div className="flex items-center gap-3 border-b border-[#e6e8eb] px-4 py-4">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Voltar"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e6e8eb] hover:bg-[#f7f8fa]"
+        >
+          <ChevronLeft className="h-5 w-5" />
         </button>
-        <h1 className="text-xl font-bold text-white">Central de Ajuda</h1>
+        <h1 className="text-xl font-bold">Central de Ajuda</h1>
       </div>
 
-      <div className="px-4 py-6 space-y-6">
-        <div className="p-4 rounded-xl bg-gradient-to-br from-[#1A2332] to-[#121826] border border-[#1F2933]">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-12 h-12 rounded-full bg-[#2190ff]/20 flex items-center justify-center">
-              <MessageCircle className="w-6 h-6 text-[#2190ff]" />
+      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6">
+        <div className="rounded-xl border border-[#e6e8eb] bg-[#f7f8fa] p-4">
+          <div className="mb-3 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2190ff]/10">
+              <MessageCircle className="h-5 w-5 text-[#2190ff]" />
             </div>
             <div>
-              <h3 className="text-white font-semibold">Precisa de ajuda?</h3>
-              <p className="text-[#9CA3AF] text-sm">Fale com nosso suporte automatizado</p>
+              <h2 className="font-semibold">Precisa de ajuda?</h2>
+              <p className="text-sm text-[#81858c]">Fale com nosso suporte</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={() => router.push("/suporte")}
-            className="w-full py-3 rounded-xl bg-[#2190ff] text-white font-semibold"
+            className="h-11 w-full rounded-lg bg-[#121214] text-sm font-semibold text-white"
           >
-            Iniciar Atendimento
+            Iniciar atendimento
           </button>
         </div>
 
-        {/* Category Filter */}
         <div>
-          <h2 className="text-sm font-semibold text-[#9CA3AF] mb-3">Categorias</h2>
-          <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4">
+          <h2 className="mb-3 text-sm font-semibold text-[#81858c]">Categorias</h2>
+          <div className="flex gap-2 overflow-x-auto pb-1">
             {categories.map((cat) => (
               <button
                 key={cat.id}
+                type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full whitespace-nowrap transition-colors ${
+                className={`flex h-9 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-medium ${
                   selectedCategory === cat.id
-                    ? "bg-[#2190ff] text-white"
-                    : "bg-[#121826] text-[#9CA3AF] border border-[#1F2933]"
+                    ? "border-[#121214] bg-[#121214] text-white"
+                    : "border-[#e6e8eb] text-[#81858c]"
                 }`}
               >
-                <cat.icon className="w-4 h-4" />
-                <span className="text-sm font-medium">{cat.name}</span>
+                <cat.icon className="h-4 w-4" />
+                {cat.name}
               </button>
             ))}
           </div>
         </div>
 
-        {/* FAQ Section */}
         <div>
-          <h2 className="text-sm font-semibold text-[#9CA3AF] mb-3">Perguntas Frequentes</h2>
-          <div className="space-y-2">
+          <h2 className="mb-3 text-sm font-semibold text-[#81858c]">Perguntas frequentes</h2>
+          <div className="flex flex-col gap-2">
             {filteredFAQs.map((faq, index) => (
-              <div key={index} className="rounded-xl bg-[#121826] border border-[#1F2933] overflow-hidden">
+              <div key={faq.question} className="overflow-hidden rounded-xl border border-[#e6e8eb]">
                 <button
+                  type="button"
                   onClick={() => setExpandedFAQ(expandedFAQ === index ? null : index)}
-                  className="w-full p-4 flex items-center justify-between text-left"
+                  aria-expanded={expandedFAQ === index}
+                  className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left"
                 >
-                  <span className="text-white font-medium pr-4">{faq.question}</span>
+                  <span className="text-sm font-medium">{faq.question}</span>
                   {expandedFAQ === index ? (
-                    <ChevronUp className="w-5 h-5 text-[#6B7280] flex-shrink-0" />
+                    <ChevronUp className="h-5 w-5 shrink-0 text-[#81858c]" />
                   ) : (
-                    <ChevronDown className="w-5 h-5 text-[#6B7280] flex-shrink-0" />
+                    <ChevronDown className="h-5 w-5 shrink-0 text-[#81858c]" />
                   )}
                 </button>
                 {expandedFAQ === index && (
-                  <div className="px-4 pb-4">
-                    <p className="text-[#9CA3AF] text-sm leading-relaxed">{faq.answer}</p>
-                  </div>
+                  <p className="px-4 pb-4 text-sm leading-relaxed text-[#81858c]">{faq.answer}</p>
                 )}
               </div>
             ))}
           </div>
         </div>
 
-        {/* Additional Resources */}
         <div>
-          <h2 className="text-sm font-semibold text-[#9CA3AF] mb-3">Recursos Adicionais</h2>
-          <div className="space-y-2">
-            <button className="w-full p-4 rounded-xl bg-[#121826] border border-[#1F2933] flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <FileText className="w-5 h-5 text-[#9CA3AF]" />
-                <span className="text-white">Termos de Uso</span>
+          <h2 className="mb-3 text-sm font-semibold text-[#81858c]">Recursos</h2>
+          <div className="flex flex-col gap-2">
+            {[
+              { icon: FileText, label: "Termos de Uso" },
+              { icon: Shield, label: "Política de Privacidade" },
+            ].map((item) => (
+              <div key={item.label} className="flex min-h-12 items-center gap-3 rounded-xl border border-[#e6e8eb] px-4">
+                <item.icon className="h-5 w-5 text-[#81858c]" aria-hidden="true" />
+                <span className="text-sm font-medium">{item.label}</span>
               </div>
-              <ExternalLink className="w-4 h-4 text-[#6B7280]" />
-            </button>
-
-            <button className="w-full p-4 rounded-xl bg-[#121826] border border-[#1F2933] flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Shield className="w-5 h-5 text-[#9CA3AF]" />
-                <span className="text-white">Política de Privacidade</span>
-              </div>
-              <ExternalLink className="w-4 h-4 text-[#6B7280]" />
-            </button>
+            ))}
           </div>
         </div>
       </div>

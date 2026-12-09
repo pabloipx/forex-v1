@@ -8,7 +8,7 @@ import { RotateCcw, ShieldCheck, ShieldOff, MonitorX } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 const inputCls =
-  "h-10 w-full rounded border border-term-line bg-term-bg px-3 text-sm text-term-text outline-none focus:border-primary"
+  "h-10 w-full rounded border border-[#e6e8eb] bg-[#f3f5f7] px-3 text-sm text-[#121214] outline-none focus:border-[#2190ff]"
 
 async function loadFactors() {
   const { data, error } = await createClient().auth.mfa.listFactors()
@@ -74,17 +74,17 @@ export function TwoFactorSection() {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-md border border-term-line bg-term-panel p-4 md:p-6">
+    <section className="flex flex-col gap-3 rounded-md border border-[#e6e8eb] bg-white p-4 md:p-6">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">Autenticação em dois fatores (TOTP)</h2>
-          <p className="text-sm leading-relaxed text-term-muted">
+          <p className="text-sm leading-relaxed text-[#81858c]">
             Use Google Authenticator, Authy ou outro app TOTP para gerar códigos de acesso.
           </p>
         </div>
         <span
           className={`flex shrink-0 items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold ${
-            factor ? "bg-long/15 text-long" : "bg-term-line text-term-muted"
+            factor ? "bg-[#16a34a]/10 text-[#16a34a]" : "bg-[#f3f5f7] text-[#81858c]"
           }`}
         >
           {factor ? <ShieldCheck className="size-3.5" aria-hidden /> : <ShieldOff className="size-3.5" aria-hidden />}
@@ -97,11 +97,11 @@ export function TwoFactorSection() {
           {/* eslint-disable-next-line @next/next/no-img-element -- QR em data URL gerado pelo Supabase */}
           <img src={enroll.qr} alt="QR code para o app autenticador" className="size-40 rounded bg-foreground p-2" />
           <div className="flex flex-1 flex-col gap-3">
-            <p className="text-sm text-term-muted">
-              Chave manual: <code className="break-all font-mono text-xs text-term-text">{enroll.secret}</code>
+            <p className="text-sm text-[#81858c]">
+              Chave manual: <code className="break-all font-mono text-xs text-[#121214]">{enroll.secret}</code>
             </p>
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs text-term-muted">Código de 6 dígitos</span>
+              <span className="text-xs text-[#81858c]">Código de 6 dígitos</span>
               <input
                 inputMode="numeric"
                 pattern="[0-9]{6}"
@@ -114,10 +114,10 @@ export function TwoFactorSection() {
               />
             </label>
             <div className="flex gap-2">
-              <button type="submit" disabled={busy || code.length !== 6} className="rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-40">
+              <button type="submit" disabled={busy || code.length !== 6} className="rounded bg-[#121214] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40">
                 Confirmar
               </button>
-              <button type="button" onClick={() => setEnroll(null)} className="rounded border border-term-line px-4 py-2 text-sm hover:bg-term-line">
+              <button type="button" onClick={() => setEnroll(null)} className="rounded border border-[#e6e8eb] px-4 py-2 text-sm hover:bg-[#f3f5f7]">
                 Cancelar
               </button>
             </div>
@@ -126,11 +126,11 @@ export function TwoFactorSection() {
       ) : (
         <div className="flex justify-end">
           {factor ? (
-            <button type="button" onClick={disable} disabled={busy} className="rounded border border-short/50 px-4 py-2 text-sm font-semibold text-short hover:bg-short/10 disabled:opacity-50">
+            <button type="button" onClick={disable} disabled={busy} className="rounded border border-short/50 px-4 py-2 text-sm font-semibold text-[#dc2626] hover:bg-[#dc2626]/10 disabled:opacity-50">
               Desativar 2FA
             </button>
           ) : (
-            <button type="button" onClick={start} disabled={busy || isLoading} className="rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-40">
+            <button type="button" onClick={start} disabled={busy || isLoading} className="rounded bg-[#121214] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40">
               {busy ? "Gerando..." : "Ativar 2FA"}
             </button>
           )}
@@ -157,12 +157,12 @@ export function DemoResetSection() {
     }
   }
   return (
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/30 bg-term-panel p-4 md:p-6">
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2190ff]/30 bg-white p-4 md:p-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-semibold">Conta demo</h2>
-        <p className="text-sm leading-relaxed text-term-muted">Saldo fictício, sem dinheiro real. Restaure o saldo inicial quando quiser.</p>
+        <p className="text-sm leading-relaxed text-[#81858c]">Saldo fictício, sem dinheiro real. Restaure o saldo inicial quando quiser.</p>
       </div>
-      <button type="button" onClick={reset} disabled={busy} className="flex items-center gap-2 rounded border border-primary/50 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-50">
+      <button type="button" onClick={reset} disabled={busy} className="flex items-center gap-2 rounded border border-[#2190ff]/50 px-4 py-2 text-sm font-semibold text-[#2190ff] hover:bg-[#2190ff]/10 disabled:opacity-50">
         <RotateCcw className="size-4" aria-hidden />
         {busy ? "Resetando..." : "Resetar conta demo"}
       </button>
@@ -181,7 +181,7 @@ export function GlobalSignOutButton() {
     router.refresh()
   }
   return (
-    <button type="button" onClick={run} disabled={busy} className="flex items-center gap-2 rounded border border-term-line px-4 py-2 text-sm font-semibold hover:bg-term-line disabled:opacity-50">
+    <button type="button" onClick={run} disabled={busy} className="flex items-center gap-2 rounded border border-[#e6e8eb] px-4 py-2 text-sm font-semibold hover:bg-[#f3f5f7] disabled:opacity-50">
       <MonitorX className="size-4" aria-hidden />
       {busy ? "Encerrando..." : "Sair de todos os dispositivos"}
     </button>
