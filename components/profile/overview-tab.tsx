@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { useFuturesState } from "@/hooks/use-futures"
 import type { AccountMode, Position } from "@/lib/futures/types"
 import type { ProfileData } from "./use-profile"
+import { profileCompletion } from "@/lib/profile-completeness"
 
 const usd = (n: number) =>
   `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -97,17 +98,7 @@ function AccountCard({ mode }: { mode: AccountMode }) {
 }
 
 export function OverviewTab({ profile, onEditProfile }: { profile: ProfileData; onEditProfile: () => void }) {
-  const missing = (
-    [
-      ["full_name", "Nome completo"],
-      ["phone", "Telefone"],
-      ["document_number", "Documento"],
-      ["birth_date", "Nascimento"],
-      ["address_line", "Endereço"],
-      ["city", "Cidade"],
-    ] as const
-  ).filter(([k]) => !profile[k])
-  const completion = Math.round(((6 - missing.length) / 6) * 100)
+  const { issues: missing, percent: completion } = profileCompletion(profile)
 
   return (
     <div className="flex flex-col gap-4">
@@ -131,7 +122,7 @@ export function OverviewTab({ profile, onEditProfile }: { profile: ProfileData; 
             <div className="h-full rounded-full bg-[#121214]" style={{ width: `${completion}%` }} />
           </div>
           <p className="text-xs leading-relaxed text-[#81858c] text-pretty">
-            {missing.length ? `Falta: ${missing.map(([, l]) => l).join(", ")}` : "Cadastro completo. Saques liberados após a verificação."}
+            {missing.length ? `Falta: ${missing.map((i) => i.label).join(", ")}` : "Cadastro completo. Saques liberados após a verificação."}
           </p>
           {missing.length > 0 && (
             <button

@@ -15,10 +15,7 @@ type FieldKey =
   | "document_number"
   | "birth_date"
   | "country"
-  | "address_line"
   | "city"
-  | "state"
-  | "postal_code"
   | "occupation"
 
 const FIELDS: { key: FieldKey; label: string; type?: string; max?: number; span?: boolean; auto?: string }[] = [
@@ -28,10 +25,7 @@ const FIELDS: { key: FieldKey; label: string; type?: string; max?: number; span?
   { key: "document_number", label: "CPF / Documento", max: 30 },
   { key: "birth_date", label: "Data de nascimento", type: "date", auto: "bday" },
   { key: "occupation", label: "Profissão", max: 80, auto: "organization-title" },
-  { key: "address_line", label: "Endereço", max: 200, span: true, auto: "street-address" },
   { key: "city", label: "Cidade", max: 80, auto: "address-level2" },
-  { key: "state", label: "Estado", max: 40, auto: "address-level1" },
-  { key: "postal_code", label: "CEP", max: 15, auto: "postal-code" },
 ]
 
 const COUNTRIES = [
