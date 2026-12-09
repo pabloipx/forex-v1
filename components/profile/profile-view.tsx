@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Toaster, toast } from "sonner"
 import {
   ArrowDownToLine,
+  ArrowLeft,
   ArrowUpFromLine,
   BadgeCheck,
   History,
@@ -24,10 +25,10 @@ import { PreferencesTab } from "./preferences-tab"
 import { SecurityTab } from "./security-tab"
 
 const TABS = [
-  { id: "overview", label: "Visão geral", icon: LayoutGrid },
-  { id: "personal", label: "Dados pessoais", icon: UserRound },
-  { id: "prefs", label: "Preferências", icon: SlidersHorizontal },
-  { id: "security", label: "Segurança", icon: KeyRound },
+  { id: "overview", label: "Visão geral", short: "Geral", icon: LayoutGrid },
+  { id: "personal", label: "Dados pessoais", short: "Dados", icon: UserRound },
+  { id: "prefs", label: "Preferências", short: "Preferências", icon: SlidersHorizontal },
+  { id: "security", label: "Segurança", short: "Segurança", icon: KeyRound },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
@@ -35,6 +36,7 @@ type TabId = (typeof TABS)[number]["id"]
 const actionCls = "flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold md:flex-none"
 
 export function ProfileView() {
+  const router = useRouter()
   const { profile, unauthorized, error, isLoading, save, uploadAvatar, removeAvatar } = useProfile()
   const requestedTab = useSearchParams().get("tab")
   const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === requestedTab) ? (requestedTab as TabId) : "overview")
@@ -64,6 +66,18 @@ export function ProfileView() {
       <ExchangeTopbar />
 
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:py-10">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? router.back() : router.push("/futures"))}
+            aria-label="Voltar"
+            className="flex size-11 items-center justify-center rounded-full border border-[#e6e8eb] hover:bg-[#f7f8fa]"
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </button>
+          <p className="text-lg font-bold">Meu perfil</p>
+        </div>
+
         {isLoading && <p className="text-sm text-[#81858c]">Carregando perfil...</p>}
         {unauthorized && (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-[#e6e8eb] p-10 text-center">
@@ -124,25 +138,23 @@ export function ProfileView() {
               </div>
             </section>
 
-            <nav
-              aria-label="Seções do perfil"
-              className="-mx-4 flex gap-1 overflow-x-auto border-b border-[#e6e8eb] px-4 md:mx-0 md:px-0"
-            >
-              {TABS.map(({ id, label, icon: Icon }) => (
+            <nav aria-label="Seções do perfil" className="flex gap-1 rounded-xl bg-[#f3f5f7] p-1 md:w-fit">
+              {TABS.map(({ id, label, short, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
                   aria-current={tab === id ? "page" : undefined}
                   className={cn(
-                    "-mb-px flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm",
+                    "flex h-11 flex-auto items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 text-sm md:px-4",
                     tab === id
-                      ? "border-[#121214] font-semibold text-[#121214]"
-                      : "border-transparent text-[#81858c] hover:text-[#121214]",
+                      ? "bg-white font-semibold text-[#121214] shadow-sm"
+                      : "text-[#81858c] hover:text-[#121214]",
                   )}
                 >
-                  <Icon className="size-4" aria-hidden="true" />
-                  {label}
+                  <Icon className="hidden size-4 md:block" aria-hidden="true" />
+                  <span className="md:hidden">{short}</span>
+                  <span className="hidden md:inline">{label}</span>
                 </button>
               ))}
             </nav>

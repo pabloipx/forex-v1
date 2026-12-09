@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
+import { Circle } from "lucide-react"
 import type { ProfileData } from "./use-profile"
 import { REQUIRED_FIELDS, profileCompletion } from "@/lib/profile-completeness"
 
@@ -54,6 +55,30 @@ const EXPERIENCE = [
 const inputCls =
   "h-12 w-full rounded-lg border border-transparent bg-[#f3f5f7] px-4 text-base text-[#121214] outline-none focus:border-[#2190ff] md:text-sm"
 
+function ProgressRing({ percent, done }: { percent: number; done: boolean }) {
+  const radius = 18
+  const circumference = 2 * Math.PI * radius
+  return (
+    <div className="relative size-12 shrink-0" role="img" aria-label={`Cadastro ${percent}% preenchido`}>
+      <svg viewBox="0 0 44 44" className="size-full -rotate-90" aria-hidden="true">
+        <circle cx="22" cy="22" r={radius} fill="none" stroke="#e6e8eb" strokeWidth="4" />
+        <circle
+          cx="22"
+          cy="22"
+          r={radius}
+          fill="none"
+          stroke={done ? "#16a34a" : "#2190ff"}
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - percent / 100)}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold tabular-nums">{`${percent}%`}</span>
+    </div>
+  )
+}
+
 export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave: (p: Record<string, string | null>) => Promise<unknown> }) {
   const initial = () =>
     Object.fromEntries(
@@ -85,23 +110,29 @@ export function PersonalTab({ profile, onSave }: { profile: ProfileData; onSave:
         <p className="text-sm text-[#81858c]">Usados para verificação de identidade e saques.</p>
       </div>
 
-      <div
-        className={`flex flex-col gap-3 rounded-lg border p-3 ${completion.complete ? "border-[#16a34a]/40 bg-[#16a34a]/5" : "border-[#e6e8eb] bg-[#f7f8fa]"}`}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium">
-            {completion.complete ? "Cadastro completo — saques liberados" : "Complete o cadastro para liberar saques"}
-          </p>
-          <span className={`font-mono text-xs ${completion.complete ? "text-[#16a34a]" : "text-[#81858c]"}`}>{completion.percent}%</span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-[#e6e8eb]">
-          <div className="h-full rounded-full bg-[#121214] transition-all" style={{ width: `${completion.percent}%` }} />
+      <div className={`flex flex-col gap-4 rounded-xl p-4 ${completion.complete ? "bg-[#16a34a]/5" : "bg-[#f7f8fa]"}`}>
+        <div className="flex items-center gap-3">
+          <ProgressRing percent={completion.percent} done={completion.complete} />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="text-sm font-semibold text-pretty">
+              {completion.complete ? "Cadastro completo — saques liberados" : "Complete o cadastro para liberar saques"}
+            </p>
+            <p className="text-xs text-[#81858c]">
+              {completion.complete
+                ? "Todos os dados obrigatórios foram preenchidos."
+                : `${completion.issues.length} ${completion.issues.length === 1 ? "item pendente" : "itens pendentes"}`}
+            </p>
+          </div>
         </div>
         {!completion.complete && (
-          <ul className="flex flex-wrap gap-1.5">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-[#e6e8eb] pt-4">
             {completion.issues.map((i) => (
-              <li key={i.key} className="rounded bg-white px-2 py-0.5 text-xs text-[#81858c]">
-                {`${i.label}: ${i.problem}`}
+              <li key={i.key} className="flex items-start gap-2 text-xs leading-snug">
+                <Circle className="mt-px size-3.5 shrink-0 text-[#c5c8ce]" aria-hidden="true" />
+                <span className="min-w-0">
+                  {i.label}
+                  {i.problem.toLowerCase() !== "não preenchido" && <span className="block text-[#dc2626]">{i.problem}</span>}
+                </span>
               </li>
             ))}
           </ul>
