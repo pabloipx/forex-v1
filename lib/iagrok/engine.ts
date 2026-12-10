@@ -4,7 +4,7 @@ import { MARKETS, getMarket, quoteToUsd, roundToStep, type FuturesMarket } from 
 import { getAllTickers, type Ticker } from "@/lib/futures/prices"
 import { getCandles } from "@/lib/futures/candles"
 import { ensureMarketSettings } from "@/lib/futures/market-settings"
-import { placeOrder } from "@/lib/futures/engine"
+import { closePosition, placeOrder, setTpSl, sweep } from "@/lib/futures/engine"
 import { assertCanOpen } from "@/lib/futures/user-status"
 import { TradingError } from "@/lib/futures/errors"
 
@@ -54,6 +54,23 @@ export interface GrokStats {
 
 /** Intervalo mínimo entre duas varreduras do mesmo robô (também serve de trava contra execução dupla). */
 const TICK_MS = 20_000
+
+// 2% de stop é 2% da margem. Com 10x o preço só precisa andar 0,2%; sem isso o stop
+// era aplicado no preço e a posição podia cair 20% da margem antes de sair.
+function priceFromRoe(
+  side: "buy" | "sell",
+  entry: number,
+  percent: number,
+  leverage: number,
+  decimals: number,
+  kind: "sl" | "tp",
+) {
+  const move = percent / 100 / Math.max(1, leverage)
+  const up = kind === "tp" ? side === "buy" : side === "sell"
+  const raw = up ? entry * (1 + move) : entry * (1 - move)
+  const factor = 10 ** decimals
+  return Math.round(raw * factor) / factor
+}
 
 const ema = (values: number[], n: number) => {
   const k = 2 / (n + 1)
@@ -209,6 +226,40 @@ export async function syncClosed(userId: string) {
   return { openBotSymbols }
 }
 
+async function alignRobotStops(
+  userId: string,
+  s: GrokSettings,
+  openBotSymbols: Set<string>,
+  tickers: Record<string, Ticker>,
+) {
+  if (!openBotSymbols.size) return
+  const isDemo = s.account === "demo"
+  const { data } = await db()
+    .from("futures_positions")
+    .select("id, symbol, side, entry_price, leverage, take_profit, stop_loss")
+    .eq("user_id", userId)
+    .eq("is_demo", isDemo)
+    .eq("status", "open")
+  for (const row of data ?? []) {
+    if (!openBotSymbols.has(`${isDemo ? "d" : "r"}:${row.symbol}`)) continue
+    const market = getMarket(row.symbol as string)
+    const last = tickers[row.symbol as string]?.price
+    if (!market || !last) continue
+    const side = row.side === "long" ? "buy" : "sell"
+    const entry = Number(row.entry_price)
+    const lev = Math.max(1, Number(row.leverage) || s.leverage)
+    const sl = priceFromRoe(side, entry, s.stopLossPercent, lev, market.priceDecimals, "sl")
+    const tp = priceFromRoe(side, entry, s.takeProfitPercent, lev, market.priceDecimals, "tp")
+    const hitSl = side === "buy" ? last <= sl : last >= sl
+    try {
+      if (hitSl) await closePosition(userId, row.id as string)
+      else await setTpSl(userId, row.id as string, tp, sl)
+    } catch (e) {
+      console.error("[iagrok] falha ao alinhar stop", row.id, (e as Error).message)
+    }
+  }
+}
+
 /**
  * Uma rodada do robô: registra saídas, varre o mercado e, se houver sinal e as regras do cliente
  * permitirem, abre uma posição com TP/SL. A trava por last_tick_at impede duas rodadas simultâneas.
@@ -233,8 +284,10 @@ export async function tick(userId: string) {
   const stats: GrokStats = { ...bot.stats, lastScanAt: new Date().toISOString() }
 
   try {
+    await sweep(userId).catch((e) => console.error("[iagrok] sweep falhou:", (e as Error).message))
     const { openBotSymbols } = await syncClosed(userId)
     const [tickers, marketSettings] = await Promise.all([getAllTickers(), ensureMarketSettings()])
+    await alignRobotStops(userId, s, openBotSymbols, tickers)
 
     const universe = MARKETS.filter((m) => m.category === "crypto" && marketSettings[m.symbol]?.enabled !== false && tickers[m.symbol]?.price > 0)
       .sort((a, b) => (tickers[b.symbol]?.volume ?? 0) - (tickers[a.symbol]?.volume ?? 0))
@@ -273,9 +326,8 @@ export async function tick(userId: string) {
       const price = tickers[pick.symbol].price
       const unitUsd = market.contractSize * price * quoteToUsd(market, price)
       const qty = Math.min(market.maxQty, Math.max(market.minQty, roundToStep((s.marginUsd * s.leverage) / unitUsd, market.qtyStep)))
-      const factor = 10 ** market.priceDecimals
-      const tp = pick.side === "buy" ? 1 + s.takeProfitPercent / 100 : 1 - s.takeProfitPercent / 100
-      const sl = pick.side === "buy" ? 1 - s.stopLossPercent / 100 : 1 + s.stopLossPercent / 100
+      const lev = Math.min(s.leverage, market.maxLeverage)
+      const decimals = market.priceDecimals
       try {
         await assertCanOpen(userId)
         const result = (await placeOrder(userId, {
@@ -284,10 +336,10 @@ export async function tick(userId: string) {
           side: pick.side!,
           orderType: "market",
           qty,
-          leverage: Math.min(s.leverage, market.maxLeverage),
+          leverage: lev,
           marginMode: "isolated",
-          takeProfit: Math.round(price * tp * factor) / factor,
-          stopLoss: Math.round(price * sl * factor) / factor,
+          takeProfit: priceFromRoe(pick.side!, price, s.takeProfitPercent, lev, decimals, "tp"),
+          stopLoss: priceFromRoe(pick.side!, price, s.stopLossPercent, lev, decimals, "sl"),
           source: "robo",
         })) as { position_id?: string } | undefined
         await log(userId, isDemo, {

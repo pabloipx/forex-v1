@@ -3,6 +3,7 @@ import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/server"
 import { errorResponse, requireUser } from "@/lib/futures/http"
 import { getBot, grokSettingsSchema, listEvents, performance, saveBot, syncClosed, tick } from "@/lib/iagrok/engine"
+import { sweep } from "@/lib/futures/engine"
 
 export const dynamic = "force-dynamic"
 
@@ -44,6 +45,7 @@ async function snapshot(userId: string) {
 export async function GET() {
   try {
     const user = await requireUser()
+    await sweep(user.id).catch((e) => console.error("[iagrok] sweep falhou:", (e as Error).message))
     const data = await snapshot(user.id)
     // Cada consulta da página também faz o robô rodar (no máximo uma rodada a cada 20s).
     if (data.running) after(() => tick(user.id).catch((e) => console.error("[iagrok]", (e as Error).message)))
