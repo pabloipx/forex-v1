@@ -13,8 +13,10 @@ import { GrokOrbit } from "./grok-orbit"
 import { GrokChart } from "./grok-chart"
 import { GrokLog } from "./grok-log"
 import { GrokSettingsDialog } from "./grok-settings"
+import { GrokMinDepositDialog } from "./grok-min-deposit-dialog"
 import type { GrokSettings, GrokSnapshot } from "./types"
 import { pair, signedUsd, usd } from "./types"
+import { GROK_MIN_BALANCE_USD } from "@/lib/iagrok/constants"
 
 /** Logo do Grok Bot: mascote branco dentro de um quadrado escuro arredondado (como no app original). */
 function GrokLogo({ size }: { size: number }) {
@@ -64,6 +66,7 @@ function uptime(from: string | null) {
 export function GrokDesk() {
   const { data, error, mutate, isLoading } = useSWR<GrokSnapshot>("/api/iagrok", fetcher, { refreshInterval: 3000, keepPreviousData: true })
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [minDepositOpen, setMinDepositOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const running = data?.running ?? false
@@ -86,7 +89,15 @@ export function GrokDesk() {
     [data, stats.scanned, running],
   )
 
+  const realBalance = data?.balances.real ?? 0
+  const canStartGrok = realBalance >= GROK_MIN_BALANCE_USD
+
   const submit = async (settings: GrokSettings, start: boolean, confirmReal: boolean) => {
+    if (start && !canStartGrok) {
+      setSettingsOpen(false)
+      setMinDepositOpen(true)
+      return
+    }
     const next = await send(start ? { action: "start", settings, confirmReal } : { action: "save", settings })
     await mutate(next, { revalidate: false })
     toast.success(start ? "Robô ligado. Primeira varredura feita." : "Configuração salva")
@@ -95,7 +106,7 @@ export function GrokDesk() {
   const toggle = async () => {
     if (!data) return
     if (!running) {
-      setSettingsOpen(true)
+      setMinDepositOpen(true)
       return
     }
     setBusy(true)
@@ -286,6 +297,13 @@ export function GrokDesk() {
           onSubmit={submit}
         />
       )}
+
+      <GrokMinDepositDialog
+        open={minDepositOpen}
+        onOpenChange={setMinDepositOpen}
+        realBalance={realBalance}
+        onContinue={canStartGrok ? () => setSettingsOpen(true) : undefined}
+      />
     </div>
   )
 }

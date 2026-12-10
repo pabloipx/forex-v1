@@ -2,6 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/server"
 import { errorResponse, requireUser } from "@/lib/futures/http"
+import { GROK_MIN_BALANCE_USD } from "@/lib/iagrok/constants"
 import { getBot, grokSettingsSchema, listEvents, performance, saveBot, syncClosed, tick } from "@/lib/iagrok/engine"
 
 export const dynamic = "force-dynamic"
@@ -70,6 +71,14 @@ export async function POST(request: NextRequest) {
     if (a.action === "start") {
       if (a.settings.account === "real" && !a.confirmReal) {
         return NextResponse.json({ error: "Confirme que o robô vai operar com saldo real" }, { status: 400 })
+      }
+      const admin = createAdminClient()
+      const { data: bal } = await admin.from("user_balances").select("balance_real").eq("user_id", user.id).maybeSingle()
+      if (Number(bal?.balance_real ?? 0) < GROK_MIN_BALANCE_USD) {
+        return NextResponse.json(
+          { error: "A IA Grok só funciona para quem depositou no mínimo US$ 6.000 na conta para operar." },
+          { status: 403 },
+        )
       }
       await saveBot(user.id, { running: true, settings: a.settings })
       await tick(user.id)
