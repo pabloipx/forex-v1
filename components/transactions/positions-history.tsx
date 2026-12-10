@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import useSWRInfinite from "swr/infinite"
-import { ArrowLeft, BarChart3 } from "lucide-react"
+import { ChevronLeft, BarChart3 } from "lucide-react"
 import { AssetIcon } from "@/components/futures/asset-icon"
 import { getMarket, formatPrice } from "@/lib/futures/markets"
 import type { Position } from "@/lib/futures/types"
+import type { TermTheme } from "@/lib/futures/term-theme"
 import { cn } from "@/lib/utils"
 
 type Account = "real" | "demo"
@@ -122,9 +123,10 @@ function PositionRow({ p, closed }: { p: Position; closed: boolean }) {
   )
 }
 
-export function PositionsHistory() {
+export function PositionsHistory({ initialTheme }: { initialTheme: TermTheme }) {
   const router = useRouter()
   const [account, setAccount] = useState<Account>("real")
+  const themeClass = initialTheme === "light" ? "term-light" : "term-dark"
 
   const { data, error, size, setSize, isLoading, isValidating } = useSWRInfinite<Page>(
     (index, prev) => {
@@ -160,25 +162,27 @@ export function PositionsHistory() {
 
   const seg = (on: boolean) =>
     cn(
-      "h-9 flex-1 rounded text-sm font-medium transition-colors",
-      on ? "bg-primary text-primary-foreground" : "text-term-muted hover:text-term-text",
+      "h-11 flex-1 rounded-lg text-sm font-medium transition-colors",
+      on ? "bg-primary text-primary-foreground" : "text-term-muted hover:bg-term-line/50 hover:text-term-text",
     )
 
   return (
-    <div className="min-h-dvh bg-term-bg text-term-text">
-      <header className="sticky top-0 z-10 flex h-12 items-center gap-3 border-b border-term-line bg-term-panel px-3 md:px-6">
-        <Link
-          href="/futures"
-          className="flex items-center gap-1.5 rounded px-2 py-1 text-sm text-term-muted hover:bg-term-bg hover:text-term-text"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Voltar
-        </Link>
-        <h1 className="text-sm font-semibold">Transações</h1>
+    <div className={cn("min-h-dvh bg-term-bg font-sans text-term-text", themeClass)}>
+      <header className="sticky top-0 z-10 border-b border-term-line bg-term-panel/90 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-2xl items-center gap-2 px-4">
+          <Link
+            href="/futures"
+            aria-label="Voltar"
+            className="-ml-2 flex size-9 items-center justify-center rounded-full text-term-muted transition-colors hover:bg-term-line hover:text-term-text"
+          >
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </Link>
+          <h1 className="text-base font-semibold">Transações</h1>
+        </div>
       </header>
 
-      <main className="mx-auto flex max-w-4xl flex-col gap-4 p-3 md:p-6">
-        <div role="radiogroup" aria-label="Conta" className="flex gap-1 rounded-md border border-term-line bg-term-panel p-1">
+      <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
+        <div role="radiogroup" aria-label="Conta" className="flex gap-1 rounded-xl border border-term-line bg-term-panel p-1">
           <button type="button" role="radio" aria-checked={account === "real"} className={seg(account === "real")} onClick={() => setAccount("real")}>
             Conta real
           </button>
@@ -188,18 +192,18 @@ export function PositionsHistory() {
         </div>
 
         {summary && summary.count > 0 && (
-          <section aria-label="Resumo" className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-term-line bg-term-line">
-            <div className="flex flex-col gap-1 bg-term-panel p-3">
+          <section aria-label="Resumo" className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-term-line bg-term-line">
+            <div className="flex flex-col gap-1 bg-term-panel p-4">
               <span className="text-xs text-term-muted">Resultado total</span>
               <span className={cn("font-mono text-sm font-semibold tabular-nums md:text-base", summary.pnl >= 0 ? "text-long" : "text-short")}>
                 {signed(summary.pnl)}
               </span>
             </div>
-            <div className="flex flex-col gap-1 bg-term-panel p-3">
+            <div className="flex flex-col gap-1 bg-term-panel p-4">
               <span className="text-xs text-term-muted">Operações</span>
               <span className="font-mono text-sm font-semibold tabular-nums md:text-base">{summary.count}</span>
             </div>
-            <div className="flex flex-col gap-1 bg-term-panel p-3">
+            <div className="flex flex-col gap-1 bg-term-panel p-4">
               <span className="text-xs text-term-muted">Com lucro</span>
               <span className="font-mono text-sm font-semibold tabular-nums md:text-base">
                 {`${Math.round((summary.wins / summary.count) * 100)}%`}
@@ -213,12 +217,14 @@ export function PositionsHistory() {
             <div className="size-6 animate-spin rounded-full border-2 border-term-line border-t-primary" />
           </div>
         ) : error && !(error instanceof AuthError) ? (
-          <p className="rounded-md border border-term-line bg-term-panel px-4 py-10 text-center text-sm text-short">
+          <p className="rounded-xl border border-term-line bg-term-panel px-4 py-10 text-center text-sm text-short">
             Não foi possível carregar suas posições.
           </p>
         ) : open.length === 0 && closed.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-md border border-term-line bg-term-panel px-4 py-14 text-center">
-            <BarChart3 className="size-8 text-term-muted" aria-hidden="true" />
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-term-line bg-term-panel px-4 py-14 text-center">
+            <span className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <BarChart3 className="size-5" aria-hidden="true" />
+            </span>
             <p className="text-sm font-medium">Nenhuma posição nesta conta ainda</p>
             <Link href="/futures" className="text-sm font-medium text-primary hover:underline">
               Começar a negociar
@@ -227,8 +233,8 @@ export function PositionsHistory() {
         ) : (
           <>
             {open.length > 0 && (
-              <section aria-labelledby="open-title" className="overflow-hidden rounded-md border border-term-line bg-term-panel">
-                <h2 id="open-title" className="border-b border-term-line px-4 py-3 text-sm font-semibold">
+              <section aria-labelledby="open-title" className="overflow-hidden rounded-xl border border-term-line bg-term-panel">
+                <h2 id="open-title" className="border-b border-term-line px-4 py-3.5 text-sm font-semibold">
                   {`Posições abertas (${open.length})`}
                 </h2>
                 <ul className="flex flex-col divide-y divide-term-line">
@@ -240,8 +246,8 @@ export function PositionsHistory() {
             )}
 
             {byDay.map((g) => (
-              <section key={g.label} aria-label={`Encerradas em ${g.label}`} className="overflow-hidden rounded-md border border-term-line bg-term-panel">
-                <h2 className="flex items-center justify-between border-b border-term-line px-4 py-3 text-sm font-semibold">
+              <section key={g.label} aria-label={`Encerradas em ${g.label}`} className="overflow-hidden rounded-xl border border-term-line bg-term-panel">
+                <h2 className="flex items-center justify-between border-b border-term-line px-4 py-3.5 text-sm font-semibold">
                   <span>{g.label}</span>
                   <span className="text-xs font-normal text-term-muted">{`${g.items.length} ${g.items.length === 1 ? "posição" : "posições"}`}</span>
                 </h2>
@@ -258,7 +264,7 @@ export function PositionsHistory() {
                 type="button"
                 onClick={() => setSize(size + 1)}
                 disabled={isValidating}
-                className="h-10 rounded-md border border-term-line text-sm font-medium text-term-muted hover:bg-term-panel hover:text-term-text disabled:opacity-50"
+                className="h-11 rounded-xl border border-term-line text-sm font-medium text-term-muted transition-colors hover:bg-term-panel hover:text-term-text disabled:opacity-50"
               >
                 {isValidating ? "Carregando…" : "Carregar mais"}
               </button>
