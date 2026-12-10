@@ -68,16 +68,12 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
   const list = data?.withdrawals ?? []
 
   return (
-    <section
-      id="historico"
-      aria-labelledby="withdraw-history-title"
-      className={cn("flex flex-col rounded-md border border-[#e6e8eb] bg-white", className)}
-    >
-      <header className="flex items-center justify-between gap-3 border-b border-[#e6e8eb] px-4 py-3">
-        <h2 id="withdraw-history-title" className="text-sm font-semibold">
-          Histórico de saques
+    <section id="historico" aria-labelledby="withdraw-history-title" className={cn("mt-16", className)}>
+      <header className="flex items-end justify-between gap-3">
+        <h2 id="withdraw-history-title" className="text-2xl font-bold tracking-tight">
+          Saques recentes
         </h2>
-        {list.length > 0 && <span className="text-xs text-[#81858c]">{`${list.length} ${list.length === 1 ? "saque" : "saques"}`}</span>}
+        {list.length > 0 && <span className="text-sm text-[#81858c]">{`${list.length} ${list.length === 1 ? "saque" : "saques"}`}</span>}
       </header>
 
       {message && (
@@ -93,13 +89,13 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
       )}
 
       {isLoading ? (
-        <p className="px-4 py-6 text-center text-xs text-[#81858c]">Carregando…</p>
+        <p className="py-14 text-center text-sm text-[#81858c]">Carregando…</p>
       ) : error ? (
-        <p className="px-4 py-6 text-center text-xs text-[#dc2626]">Não foi possível carregar seus saques.</p>
+        <p className="py-14 text-center text-sm text-[#dc2626]">Não foi possível carregar seus saques.</p>
       ) : list.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-[#81858c]">Você ainda não solicitou nenhum saque.</p>
+        <p className="py-14 text-center text-sm text-[#81858c]">Nenhum registro encontrado</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-[#e6e8eb]">
+        <ul className="mt-4 flex flex-col divide-y divide-[#f0f1f3] border-t border-[#f0f1f3]">
           {list.map((w) => {
             const s = STATUS[w.status] ?? STATUS.pending
             const isConfirming = confirming === w.id
@@ -131,7 +127,7 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
                           type="button"
                           onClick={() => cancel(w)}
                           disabled={busy === w.id}
-                          className="h-9 flex-1 rounded bg-short text-xs font-semibold text-[#121214] transition-opacity hover:opacity-90 disabled:opacity-50"
+                          className="h-9 flex-1 rounded-lg bg-[#dc2626] text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                         >
                           {busy === w.id ? "Cancelando…" : "Sim, cancelar saque"}
                         </button>

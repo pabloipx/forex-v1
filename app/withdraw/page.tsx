@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { AlertCircle, ArrowLeft, Check, CheckCircle2, Clock, Lock, ShieldCheck, UserRound } from "lucide-react"
+import { AlertCircle, ArrowLeft, Check, CheckCircle2, Lock, ShieldCheck, UserRound } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { PROFILE_COLUMNS, profileCompletion, type ProfileFields } from "@/lib/profile-completeness"
 import { cn } from "@/lib/utils"
@@ -233,102 +233,113 @@ export default function WithdrawPage() {
   return (
     <div className="min-h-dvh bg-white font-sans text-[#121214]">
       <ExchangeTopbar />
-      <header className="sticky top-0 z-10 flex h-12 items-center gap-3 border-b border-[#e6e8eb] bg-white px-3 md:px-6">
-        <Link
-          href="/futures"
-          aria-label="Voltar"
-          className="flex size-8 items-center justify-center rounded text-[#81858c] hover:bg-[#f3f5f7] hover:text-[#121214]"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-        </Link>
-        <h1 className="text-sm font-semibold">Sacar</h1>
-        <a
-          href="#historico"
-          onClick={(e) => {
-            const el = document.getElementById("historico")
-            if (!el) return
-            e.preventDefault()
-            window.history.replaceState(null, "", "#historico")
-            el.scrollIntoView({ behavior: "smooth" })
-          }}
-          className="ml-auto rounded border border-[#e6e8eb] px-2.5 py-1 text-xs font-medium text-[#121214] hover:bg-[#f3f5f7]"
-        >
-          Meus saques
-        </a>
-        <span className="hidden items-center gap-1.5 text-xs text-[#81858c] sm:flex">
-          <ShieldCheck className="size-3.5 text-[#16a34a]" aria-hidden="true" />
-          Transferência protegida
-        </span>
-      </header>
-
       {loading ? (
         <div className="flex h-[60vh] items-center justify-center" role="status" aria-label="Carregando">
           <div className="size-6 animate-spin rounded-full border-2 border-[#e6e8eb] border-t-[#2190ff]" />
         </div>
       ) : (
-        <main className="mx-auto grid max-w-5xl gap-4 p-3 md:grid-cols-[1fr_320px] md:p-6">
-          <form onSubmit={submit} className={cn(panel, "flex flex-col gap-5 p-4 md:p-6")}>
-            {blocked && <Requirements completion={completion} kycOk={kycOk} kycStatus={kycStatus} />}
+        <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
+          <header className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => (window.history.length > 1 ? router.back() : router.push("/futures"))}
+                aria-label="Voltar"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e6e8eb] text-[#121214] transition-colors hover:bg-[#f7f8fa]"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <h1 className="text-balance text-3xl font-bold tracking-tight">Saque</h1>
+            </div>
+            <a
+              href="#historico"
+              onClick={(e) => {
+                const el = document.getElementById("historico")
+                if (!el) return
+                e.preventDefault()
+                window.history.replaceState(null, "", "#historico")
+                el.scrollIntoView({ behavior: "smooth" })
+              }}
+              className="inline-flex h-10 items-center rounded-full border border-[#e6e8eb] px-4 text-sm font-medium hover:bg-[#f7f8fa]"
+            >
+              Meus saques
+            </a>
+          </header>
+          <div className="mt-5 border-t border-[#f0f1f3]" />
 
-            <fieldset disabled={blocked} className="flex flex-col gap-5 disabled:opacity-50">
-              <div className="flex flex-col gap-2">
-                <legend className="text-xs text-[#81858c]">Método</legend>
-                <div role="radiogroup" className="grid grid-cols-2 gap-2">
-                  <MethodCard active={method === "pix"} onClick={() => setMethod("pix")} title="PIX" subtitle="Até 1 hora útil">
-                    <Image src="/pix-logo.png" alt="" width={20} height={20} className="size-5 object-contain" />
-                  </MethodCard>
-                  <MethodCard active={method === "crypto"} onClick={() => setMethod("crypto")} title="Cripto" subtitle="USDT ou BTC · ERC-20">
-                    <span className="font-mono text-sm font-bold text-[#121214]">{"₮"}</span>
-                  </MethodCard>
-                </div>
-              </div>
+          <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <form onSubmit={submit}>
+              {blocked && <Requirements completion={completion} kycOk={kycOk} kycStatus={kycStatus} />}
 
-              <div className="flex flex-col gap-2">
-                <label htmlFor="amount" className="flex items-center justify-between text-xs text-[#81858c]">
-                  <span>Valor</span>
-                  <button
-                    type="button"
-                    onClick={() => setAmount(brl(Math.floor(maxPerRequest * 100) / 100))}
-                    className="font-medium text-[#2190ff] hover:underline"
-                  >
-                    {`Máx. US$ ${brl(maxPerRequest)}`}
-                  </button>
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#81858c]">US$</span>
-                  <input
-                    id="amount"
-                    inputMode="numeric"
-                    value={amount}
-                    onChange={onAmount}
-                    placeholder="0,00"
-                    className={cn(inputCls, "h-12 pl-10 font-mono text-lg font-semibold")}
-                    aria-invalid={!!validationError}
-                    aria-describedby="amount-hint"
-                  />
-                </div>
-                <p id="amount-hint" className={cn("text-xs", validationError ? "text-[#dc2626]" : "text-[#81858c]")}>
-                  {validationError ??
-                    (userLimit != null
-                      ? `Mínimo US$ ${brl(MIN_WITHDRAWAL)} · Limite por saque US$ ${brl(userLimit)}`
-                      : `Mínimo US$ ${brl(MIN_WITHDRAWAL)}`)}
-                </p>
-                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                  {QUICK_AMOUNTS.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      disabled={v > maxPerRequest}
-                      onClick={() => setAmount(brl(v))}
-                      className="h-8 rounded border border-[#e6e8eb] bg-[#f3f5f7] font-mono text-xs text-[#81858c] transition-colors hover:border-[#2190ff] hover:text-[#121214] disabled:opacity-30"
-                    >
-                      {v.toLocaleString("pt-BR")}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <fieldset disabled={blocked} className="disabled:opacity-50">
+                <ol className="flex flex-col">
+                  <FormStep index={1} title="Escolher o método" last={false}>
+                    <div role="radiogroup" className="grid grid-cols-2 gap-2">
+                      <MethodCard active={method === "pix"} onClick={() => setMethod("pix")} title="PIX" subtitle="Até 1 hora útil">
+                        <Image src="/pix-logo.png" alt="" width={20} height={20} className="size-5 object-contain" />
+                      </MethodCard>
+                      <MethodCard active={method === "crypto"} onClick={() => setMethod("crypto")} title="Cripto" subtitle="USDT ou BTC · ERC-20">
+                        <span className="font-mono text-sm font-bold text-[#121214]">{"₮"}</span>
+                      </MethodCard>
+                    </div>
+                  </FormStep>
 
-              {method === "pix" ? (
+                  <FormStep index={2} title="Informar o valor" last={false}>
+                    <div className="flex flex-col gap-2">
+                      <p className="font-mono text-2xl font-semibold">{`US$ ${brl(available)}`}</p>
+                      <p className="text-xs text-[#81858c]">Disponível para saque</p>
+                      {(bonusLocked > 0 || depositLocked > 0) && (
+                        <dl className="flex flex-col gap-1.5 text-xs">
+                          <Row label="Saldo total" value={`US$ ${brl(balance)}`} />
+                          {bonusLocked > 0 && <Row label="Bônus travado" value={`US$ ${brl(bonusLocked)}`} locked />}
+                          {depositLocked > 0 && <Row label="Depósito travado" value={`US$ ${brl(depositLocked)}`} locked />}
+                        </dl>
+                      )}
+                      <label htmlFor="amount" className="mt-2 flex items-center justify-between text-sm text-[#81858c]">
+                        <span>Valor em USD</span>
+                        <button
+                          type="button"
+                          onClick={() => setAmount(brl(Math.floor(maxPerRequest * 100) / 100))}
+                          className="font-medium text-[#2190ff] hover:underline"
+                        >
+                          {`Máx. US$ ${brl(maxPerRequest)}`}
+                        </button>
+                      </label>
+                      <input
+                        id="amount"
+                        inputMode="numeric"
+                        value={amount}
+                        onChange={onAmount}
+                        placeholder="0,00"
+                        className={cn(inputCls, "h-12 font-mono text-lg font-semibold")}
+                        aria-invalid={!!validationError}
+                        aria-describedby="amount-hint"
+                      />
+                      <p id="amount-hint" className={cn("text-xs", validationError ? "text-[#dc2626]" : "text-[#81858c]")}>
+                        {validationError ??
+                          (userLimit != null
+                            ? `Mínimo US$ ${brl(MIN_WITHDRAWAL)} · Limite por saque US$ ${brl(userLimit)}`
+                            : `Mínimo US$ ${brl(MIN_WITHDRAWAL)}`)}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {QUICK_AMOUNTS.map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            disabled={v > maxPerRequest}
+                            onClick={() => setAmount(brl(v))}
+                            className="h-9 rounded-full border border-[#e6e8eb] px-3 font-mono text-sm text-[#81858c] hover:border-[#2190ff] hover:text-[#121214] disabled:opacity-30"
+                          >
+                            {v.toLocaleString("pt-BR")}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </FormStep>
+
+                  <FormStep index={3} title="Confirmar os dados do saque" last>
+                    <div className="flex flex-col gap-4">
+                    {method === "pix" ? (
                 <div className="flex flex-col gap-2">
                   <span className="text-xs text-[#81858c]">Tipo de chave</span>
                   <div role="radiogroup" className="grid grid-cols-4 gap-1 rounded bg-[#f3f5f7] p-1">
@@ -398,76 +409,105 @@ export default function WithdrawPage() {
                 </div>
               )}
 
-              {error && (
-                <div role="alert" className="flex items-start gap-2 rounded border border-[#dc2626]/30 bg-[#dc2626]/10 p-3 text-sm text-[#dc2626]">
-                  <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  <p className="leading-relaxed">{error}</p>
-                </div>
+                    {error && (
+                      <div role="alert" className="flex items-start gap-2 rounded-lg bg-[#dc2626]/10 p-3 text-sm text-[#dc2626]">
+                        <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                        <p className="leading-relaxed">{error}</p>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={!canSubmit}
+                      className="mt-2 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#121214] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                    >
+                      {submitting ? "Processando..." : method === "crypto" ? `Sacar ${(parsed / USD_TO_BRL).toFixed(2)} ${crypto.toUpperCase()}` : `Sacar US$ ${amount || "0,00"}`}
+                    </button>
+                    </div>
+                  </FormStep>
+                </ol>
+              </fieldset>
+            </form>
+
+            <aside className="flex flex-col gap-6 lg:pt-1">
+              {bonusRollover && (
+                <RolloverCard
+                  title="Rollover do bônus"
+                  progress={bonusRollover.progress}
+                  required={bonusRollover.required}
+                  note={
+                    bonusRollover.cancelOnWithdrawal
+                      ? "Sacar acima do disponível cancela o bônus."
+                      : `Faltam US$ ${brl(bonusRollover.remaining)} em volume negociado.`
+                  }
+                />
               )}
+              {depositRollover && (
+                <RolloverCard
+                  title={depositRollover.depositsCount > 1 ? "Rollover dos depósitos" : "Rollover do depósito"}
+                  progress={depositRollover.rolloverProgress}
+                  required={depositRollover.rolloverRequired}
+                  note={`Faltam US$ ${brl(depositRollover.remaining)} em volume para liberar US$ ${brl(depositRollover.lockedAmount)}. O valor segue disponível para operar.`}
+                />
+              )}
+              <div>
+                <h2 className="text-lg font-bold">Perguntas frequentes</h2>
+                <ul className="mt-4 flex flex-col gap-3 text-sm leading-relaxed">
+                  <li>
+                    <Link href="/help" className="hover:text-[#81858c]">
+                      Como solicitar um saque
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/help" className="hover:text-[#81858c]">
+                      Qual o valor mínimo para saque
+                    </Link>
+                  </li>
+                  <li>
+                    {`Prazo de até ${withdrawalHours} horas úteis. O valor fica reservado e volta se o saque for recusado ou cancelado.`}
+                  </li>
+                  <li>
+                    Saque ainda pendente?{" "}
+                    <Link href="/suporte" className="font-medium text-[#2190ff]">
+                      Autoatendimento
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            </aside>
+          </div>
 
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                className="flex h-11 items-center justify-center gap-2 rounded bg-[#121214] text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-              >
-                {submitting ? (
-                  <>
-                    <span className="size-4 animate-spin rounded-full border-2 border-[#2190ff]-foreground/30 border-t-[#2190ff]-foreground" />
-                    Processando...
-                  </>
-                ) : method === "crypto" ? (
-                  `Sacar ${(parsed / USD_TO_BRL).toFixed(2)} ${crypto.toUpperCase()}`
-                ) : (
-                  `Sacar US$ ${amount || "0,00"}`
-                )}
-              </button>
-            </fieldset>
-          </form>
-
-          <aside className="flex flex-col gap-4">
-            <section className={cn(panel, "flex flex-col gap-3 p-4")} aria-label="Saldo">
-              <p className="text-xs text-[#81858c]">Disponível para saque</p>
-              <p className="font-mono text-2xl font-semibold">{`US$ ${brl(available)}`}</p>
-              <dl className="flex flex-col gap-1.5 border-t border-[#e6e8eb] pt-3 text-xs">
-                <Row label="Saldo total" value={`US$ ${brl(balance)}`} />
-                {bonusLocked > 0 && <Row label="Bônus travado" value={`US$ ${brl(bonusLocked)}`} locked />}
-                {depositLocked > 0 && <Row label="Depósito travado" value={`US$ ${brl(depositLocked)}`} locked />}
-              </dl>
-            </section>
-
-            {bonusRollover && (
-              <RolloverCard
-                title="Rollover do bônus"
-                progress={bonusRollover.progress}
-                required={bonusRollover.required}
-                note={
-                  bonusRollover.cancelOnWithdrawal
-                    ? "Sacar acima do disponível cancela o bônus."
-                    : `Faltam US$ ${brl(bonusRollover.remaining)} em volume negociado.`
-                }
-              />
-            )}
-            {depositRollover && (
-              <RolloverCard
-                title={depositRollover.depositsCount > 1 ? "Rollover dos depósitos" : "Rollover do depósito"}
-                progress={depositRollover.rolloverProgress}
-                required={depositRollover.rolloverRequired}
-                note={`Faltam US$ ${brl(depositRollover.remaining)} em volume para liberar US$ ${brl(depositRollover.lockedAmount)}. O valor segue disponível para operar.`}
-              />
-            )}
-
-            <section className={cn(panel, "flex items-start gap-3 p-4")}>
-              <Clock className="mt-0.5 size-4 shrink-0 text-[#81858c]" aria-hidden="true" />
-              <p className="text-xs leading-relaxed text-[#81858c]">
-                {`Prazo de até ${withdrawalHours} horas úteis. Enquanto pendente, o valor fica reservado e é devolvido se o saque for recusado ou cancelado.`}
-              </p>
-            </section>
-          </aside>
-
-          <WithdrawHistory className="md:col-span-2" onRefund={setBalance} />
+          <WithdrawHistory onRefund={setBalance} />
         </main>
       )}
     </div>
+  )
+}
+
+function FormStep({
+  index,
+  title,
+  last,
+  children,
+}: {
+  index: number
+  title: string
+  last?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <li className="flex gap-4">
+      <div className="flex w-7 flex-col items-center">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f3f5f7] text-sm font-medium text-[#81858c]">
+          {index}
+        </span>
+        {!last ? <span className="my-1 w-px flex-1 border-l border-dashed border-[#d8dbe0]" /> : null}
+      </div>
+      <div className={`min-w-0 flex-1 ${last ? "" : "pb-8"}`}>
+        <h2 className="text-base font-semibold">{title}</h2>
+        <div className="mt-3">{children}</div>
+      </div>
+    </li>
   )
 }
 
@@ -481,7 +521,7 @@ function Requirements({
   kycStatus: string
 }) {
   return (
-    <section aria-label="Requisitos para sacar" className="flex flex-col gap-3 rounded border border-[#e6e8eb] bg-[#f3f5f7] p-4">
+    <section aria-label="Requisitos para sacar" className="mb-8 flex flex-col gap-3 rounded-xl border border-[#e6e8eb] bg-[#f7f8fa] p-4">
       <div className="flex items-center gap-2">
         <Lock className="size-4 text-[#2190ff]" aria-hidden="true" />
         <h2 className="text-sm font-semibold">Saque bloqueado</h2>
@@ -563,8 +603,8 @@ function MethodCard({
       aria-checked={active}
       onClick={onClick}
       className={cn(
-        "flex items-center gap-3 rounded border p-3 text-left transition-colors",
-        active ? "border-[#2190ff] bg-[#2190ff]/10" : "border-[#e6e8eb] bg-[#f3f5f7] hover:border-[#c5c8ce]",
+        "flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left transition-colors",
+        active ? "border-[#2190ff] bg-[#2190ff]/10" : "border-[#e6e8eb] bg-white hover:bg-[#f7f8fa]",
       )}
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded bg-white">{children}</span>
