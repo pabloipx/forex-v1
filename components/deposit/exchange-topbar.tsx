@@ -15,6 +15,8 @@ import {
   User,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { LanguagePicker } from "@/components/i18n/language-picker"
+import { useLocale } from "@/components/i18n/locale-provider"
 
 const BLUE = "#2190ff"
 
@@ -27,29 +29,31 @@ interface ProfileResponse {
     email?: string
     full_name?: string | null
     nickname?: string | null
+    avatar_url?: string | null
   }
 }
 
 const jsonFetcher = (url: string) => fetch(url).then((r) => r.json())
 
-const assetLinks = [
-  { href: "/trade", label: "Negociar" },
-  { href: "/futures", label: "Futuros" },
-  { href: "/invest", label: "Renda passiva" },
-  { href: "/transactions", label: "Histórico" },
-  { href: "/withdraw", label: "Sacar" },
-]
+const assetHrefs = [
+  { href: "/trade", key: "nav.negotiate" },
+  { href: "/futures", key: "nav.futures" },
+  { href: "/invest", key: "nav.invest" },
+  { href: "/transactions", key: "nav.history" },
+  { href: "/withdraw", key: "nav.withdraw" },
+] as const
 
-const accountLinks = [
-  { href: "/profile", label: "Meu perfil", icon: User },
-  { href: "/settings", label: "Configurações", icon: Settings },
-  { href: "/kyc", label: "Verificação", icon: ShieldCheck },
-]
+const accountHrefs = [
+  { href: "/profile", key: "nav.profile", icon: User },
+  { href: "/settings", key: "nav.settings", icon: Settings },
+  { href: "/kyc", key: "nav.verification", icon: ShieldCheck },
+] as const
 
 type MenuId = "assets" | "profile" | "lang"
 
 export function ExchangeTopbar() {
   const router = useRouter()
+  const { t } = useLocale()
   const [open, setOpen] = useState<MenuId | null>(null)
   const [signingOut, setSigningOut] = useState(false)
   const { data: tickets } = useSWR<{ tickets?: Ticket[] }>("/api/support/tickets", jsonFetcher, {
@@ -61,7 +65,7 @@ export function ExchangeTopbar() {
 
   const unread = (tickets?.tickets ?? []).filter((ticket) => ticket.unread_user).length
   const profile = profileData?.profile
-  const displayName = profile?.nickname || profile?.full_name || profile?.email || "Conta"
+  const displayName = profile?.nickname || profile?.full_name || profile?.email || t("nav.account")
 
   useEffect(() => {
     if (!open) return
@@ -86,7 +90,7 @@ export function ExchangeTopbar() {
           className="mr-1 inline-flex h-8 items-center rounded-full px-4 text-sm font-semibold text-white"
           style={{ backgroundColor: BLUE }}
         >
-          Depósito
+          {t("nav.deposit")}
         </Link>
 
         <div className="relative">
@@ -97,12 +101,12 @@ export function ExchangeTopbar() {
             onClick={() => setOpen(open === "assets" ? null : "assets")}
             className="inline-flex h-9 items-center gap-1 rounded-full px-2 text-sm font-medium text-[#121214] hover:bg-[#f7f8fa]"
           >
-            Ativos
+            {t("nav.assets")}
             <ChevronDown className="h-4 w-4 text-[#81858c]" aria-hidden="true" />
           </button>
           {open === "assets" ? (
             <Menu onClose={() => setOpen(null)}>
-              {assetLinks.map((item) => (
+              {assetHrefs.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -110,7 +114,7 @@ export function ExchangeTopbar() {
                   className="block rounded-md px-3 py-2 text-sm text-[#121214] hover:bg-[#f7f8fa]"
                   onClick={() => setOpen(null)}
                 >
-                  {item.label}
+                  {t(item.key)}
                 </Link>
               ))}
             </Menu>
@@ -120,20 +124,24 @@ export function ExchangeTopbar() {
         <div className="relative">
           <button
             type="button"
-            aria-label="Perfil"
+            aria-label={t("nav.profile")}
             aria-expanded={open === "profile"}
             aria-haspopup="menu"
             onClick={() => setOpen(open === "profile" ? null : "profile")}
             className="flex h-9 w-9 items-center justify-center rounded-full text-[#81858c] hover:bg-[#f7f8fa]"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef0f3]">
-              <User className="h-4 w-4" aria-hidden="true" />
-            </span>
+            {profileData?.profile?.avatar_url ? (
+              <img src={profileData.profile.avatar_url} alt="" className="h-7 w-7 rounded-full object-cover" />
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef0f3]">
+                <User className="h-4 w-4" aria-hidden="true" />
+              </span>
+            )}
           </button>
           {open === "profile" ? (
             <Menu onClose={() => setOpen(null)} align="end">
               <p className="truncate px-3 py-2 text-xs text-[#81858c]">{displayName}</p>
-              {accountLinks.map((item) => (
+              {accountHrefs.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -142,7 +150,7 @@ export function ExchangeTopbar() {
                   onClick={() => setOpen(null)}
                 >
                   <item.icon className="h-4 w-4 text-[#81858c]" aria-hidden="true" />
-                  {item.label}
+                  {t(item.key)}
                 </Link>
               ))}
               <button
@@ -153,7 +161,7 @@ export function ExchangeTopbar() {
                 className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-[#121214] hover:bg-[#f7f8fa] disabled:opacity-50"
               >
                 <LogOut className="h-4 w-4 text-[#81858c]" aria-hidden="true" />
-                {signingOut ? "Saindo..." : "Sair"}
+                {signingOut ? t("nav.signingOut") : t("nav.signOut")}
               </button>
             </Menu>
           ) : null}
@@ -183,7 +191,7 @@ export function ExchangeTopbar() {
         <div className="relative">
           <button
             type="button"
-            aria-label="Idioma"
+            aria-label={t("nav.language")}
             aria-expanded={open === "lang"}
             aria-haspopup="menu"
             onClick={() => setOpen(open === "lang" ? null : "lang")}
@@ -193,14 +201,14 @@ export function ExchangeTopbar() {
           </button>
           {open === "lang" ? (
             <Menu onClose={() => setOpen(null)} align="end">
-              <p className="px-3 py-2 text-sm font-medium text-[#121214]">Português (Brasil)</p>
+              <LanguagePicker onPicked={() => setOpen(null)} />
               <Link
                 href="/settings"
                 role="menuitem"
                 className="block rounded-md px-3 py-2 text-sm text-[#81858c] hover:bg-[#f7f8fa]"
                 onClick={() => setOpen(null)}
               >
-                Preferências da conta
+                {t("nav.accountPrefs")}
               </Link>
             </Menu>
           ) : null}

@@ -1,12 +1,11 @@
 "use client"
 
-import Link from "next/link"
-import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
 import { KycCard } from "./kyc-card"
 import { cn } from "@/lib/utils"
 import { useFuturesState } from "@/hooks/use-futures"
 import type { AccountMode, Position } from "@/lib/futures/types"
 import type { ProfileData } from "./use-profile"
+import { profileCompletion } from "@/lib/profile-completeness"
 
 const usd = (n: number) =>
   `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -48,105 +47,93 @@ function AccountCard({ mode }: { mode: AccountMode }) {
   const rows: [string, string, string?][] = [
     ["Operações encerradas", String(stats.trades)],
     ["Taxa de acerto", `${stats.winRate.toFixed(1)}%`],
-    ["P&L realizado", usd(stats.net), stats.net >= 0 ? "text-long" : "text-short"],
+    ["P&L realizado", usd(stats.net), stats.net >= 0 ? "text-[#16a34a]" : "text-[#dc2626]"],
     ["Fator de lucro", Number.isFinite(stats.profitFactor) ? stats.profitFactor.toFixed(2) : "∞"],
-    ["Melhor operação", usd(stats.best), "text-long"],
-    ["Pior operação", usd(stats.worst), "text-short"],
+    ["Melhor operação", usd(stats.best), "text-[#16a34a]"],
+    ["Pior operação", usd(stats.worst), "text-[#dc2626]"],
     ["Taxas pagas", usd(stats.fees)],
     ["Alavancagem média", stats.avgLev ? `${stats.avgLev.toFixed(1)}x` : "—"],
     ["Mercado mais operado", stats.topSymbol],
-    ["Liquidações", String(stats.liquidations), stats.liquidations ? "text-short" : undefined],
+    ["Liquidações", String(stats.liquidations), stats.liquidations ? "text-[#dc2626]" : undefined],
   ]
 
   return (
-    <section className="flex flex-col gap-4 rounded-md border border-term-line bg-term-panel p-4">
+    <section className="flex flex-col gap-4 rounded-xl border border-[#e6e8eb] bg-white p-4 md:p-5">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Conta {mode === "real" ? "Real" : "Demo"}</h3>
         <span
           className={cn(
-            "rounded px-2 py-0.5 text-[11px] font-medium",
-            mode === "real" ? "bg-primary/15 text-primary" : "bg-term-line text-term-muted",
+            "rounded-full px-2.5 py-0.5 text-xs font-medium",
+            mode === "real" ? "bg-[#2190ff]/10 text-[#2190ff]" : "bg-[#f3f5f7] text-[#81858c]",
           )}
         >
-          {mode === "real" ? "REAL" : "DEMO"}
+          {mode === "real" ? "Real" : "Demo"}
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-3">
-        <div>
-          <p className="text-xs text-term-muted">Saldo disponível</p>
-          <p className="font-mono text-lg font-semibold tabular-nums">{usd(balance)}</p>
+      <div>
+        <p className="text-xs text-[#81858c]">Saldo disponível</p>
+        <p className="font-mono text-2xl font-semibold tabular-nums">{usd(balance)}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg bg-[#f7f8fa] p-3">
+          <p className="text-xs text-[#81858c]">Margem em uso</p>
+          <p className="font-mono text-base tabular-nums">{usd(margin)}</p>
         </div>
-        <div>
-          <p className="text-xs text-term-muted">Margem em uso</p>
-          <p className="font-mono text-lg tabular-nums">{usd(margin)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-term-muted">Posições abertas</p>
-          <p className="font-mono text-lg tabular-nums">{positions.length}</p>
+        <div className="rounded-lg bg-[#f7f8fa] p-3">
+          <p className="text-xs text-[#81858c]">Posições abertas</p>
+          <p className="font-mono text-base tabular-nums">{positions.length}</p>
         </div>
       </div>
-      <dl className="grid grid-cols-1 gap-x-6 border-t border-term-line pt-3 sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-6 border-t border-[#e6e8eb] pt-3 sm:grid-cols-2">
         {rows.map(([label, value, tone]) => (
           <div key={label} className="flex items-center justify-between py-1.5 text-sm">
-            <dt className="text-term-muted">{label}</dt>
+            <dt className="text-[#81858c]">{label}</dt>
             <dd className={cn("font-mono tabular-nums", tone)}>{value}</dd>
           </div>
         ))}
       </dl>
-      <p className="text-xs text-term-muted">Estatísticas das últimas 50 posições encerradas.</p>
+      <p className="text-xs text-[#81858c]">Estatísticas das últimas 50 posições encerradas.</p>
     </section>
   )
 }
 
-export function OverviewTab({ profile }: { profile: ProfileData }) {
-  const missing = (
-    [
-      ["full_name", "Nome completo"],
-      ["phone", "Telefone"],
-      ["document_number", "Documento"],
-      ["birth_date", "Nascimento"],
-      ["address_line", "Endereço"],
-      ["city", "Cidade"],
-    ] as const
-  ).filter(([k]) => !profile[k])
-  const completion = Math.round(((6 - missing.length) / 6) * 100)
+export function OverviewTab({ profile, onEditProfile }: { profile: ProfileData; onEditProfile: () => void }) {
+  const { issues: missing, percent: completion } = profileCompletion(profile)
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <KycCard status={profile.kyc_status} isVerified={profile.is_verified} />
-        <div className="flex flex-col gap-2 rounded-md border border-term-line bg-term-panel p-4">
+        <section aria-labelledby="signup-title" className="flex flex-col gap-3 rounded-xl border border-[#e6e8eb] bg-white p-4">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold">Cadastro</p>
+            <h3 id="signup-title" className="text-sm font-semibold">
+              Cadastro
+            </h3>
             <span className="font-mono text-sm tabular-nums">{completion}%</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-term-line" role="progressbar" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full bg-primary" style={{ width: `${completion}%` }} />
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-[#f3f5f7]"
+            role="progressbar"
+            aria-label="Cadastro preenchido"
+            aria-valuenow={completion}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div className="h-full rounded-full bg-[#121214]" style={{ width: `${completion}%` }} />
           </div>
-          <p className="text-xs text-term-muted text-pretty">
-            {missing.length ? `Falta: ${missing.map(([, l]) => l).join(", ")}` : "Cadastro completo"}
+          <p className="text-xs leading-relaxed text-[#81858c] text-pretty">
+            {missing.length ? `Falta: ${missing.map((i) => i.label).join(", ")}` : "Cadastro completo. Saques liberados após a verificação."}
           </p>
-        </div>
-        <div className="flex flex-col gap-2 rounded-md border border-term-line bg-term-panel p-4">
-          <p className="text-sm font-semibold">Movimentar saldo</p>
-          <div className="flex gap-2">
-            <Link
-              href="/deposit"
-              className="flex flex-1 items-center justify-center gap-1.5 rounded bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+          {missing.length > 0 && (
+            <button
+              type="button"
+              onClick={onEditProfile}
+              className="mt-auto flex h-11 items-center justify-center rounded-lg bg-[#121214] px-4 text-sm font-semibold text-white hover:opacity-90"
             >
-              <ArrowDownToLine className="size-4" aria-hidden /> Depositar
-            </Link>
-            <Link
-              href="/withdraw"
-              className="flex flex-1 items-center justify-center gap-1.5 rounded bg-term-line px-3 py-2 text-sm font-semibold hover:bg-term-line/70"
-            >
-              <ArrowUpFromLine className="size-4" aria-hidden /> Sacar
-            </Link>
-          </div>
-          <Link href="/transactions" className="text-xs text-term-muted hover:text-term-text">
-            Ver histórico de transações
-          </Link>
-        </div>
+              Completar cadastro
+            </button>
+          )}
+        </section>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <AccountCard mode="real" />

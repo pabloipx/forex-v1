@@ -9,8 +9,8 @@ import { usd } from "./types"
 const FIELDS: { key: Exclude<keyof GrokSettings, "account">; label: string; hint: string; step: number; min: number; max: number; suffix?: string }[] = [
   { key: "marginUsd", label: "Margem por entrada", hint: "Valor em US$ de cada operação", step: 1, min: 5, max: 100000, suffix: "US$" },
   { key: "leverage", label: "Alavancagem", hint: "Isolada, de 1x a 50x", step: 1, min: 1, max: 50, suffix: "x" },
-  { key: "takeProfitPercent", label: "Take profit", hint: "Alvo de lucro por operação", step: 0.1, min: 0.2, max: 50, suffix: "%" },
-  { key: "stopLossPercent", label: "Stop loss", hint: "Perda máxima por operação", step: 0.1, min: 0.2, max: 50, suffix: "%" },
+  { key: "takeProfitPercent", label: "Take profit", hint: "Lucro alvo da margem (já considera a alavancagem)", step: 0.1, min: 0.2, max: 50, suffix: "%" },
+  { key: "stopLossPercent", label: "Stop loss", hint: "Perda máxima da margem (já considera a alavancagem)", step: 0.1, min: 0.2, max: 50, suffix: "%" },
   { key: "maxOpen", label: "Posições ao mesmo tempo", hint: "Máximo aberto pelo robô", step: 1, min: 1, max: 10 },
   { key: "maxTradesPerDay", label: "Entradas por dia", hint: "O robô para de entrar ao atingir", step: 1, min: 1, max: 200 },
   { key: "universe", label: "Ativos vigiados", hint: "Os mais negociados do dia", step: 1, min: 5, max: 60 },

@@ -17,11 +17,11 @@ type Withdrawal = {
 }
 
 const STATUS: Record<Withdrawal["status"], { label: string; cls: string }> = {
-  pending: { label: "Pendente", cls: "bg-primary/15 text-primary" },
-  approved: { label: "Aprovado", cls: "bg-long/15 text-long" },
-  paid: { label: "Pago", cls: "bg-long/15 text-long" },
-  rejected: { label: "Recusado", cls: "bg-short/15 text-short" },
-  cancelled: { label: "Cancelado", cls: "bg-term-bg text-term-muted" },
+  pending: { label: "Pendente", cls: "bg-[#2190ff]/10 text-[#2190ff]" },
+  approved: { label: "Aprovado", cls: "bg-[#16a34a]/10 text-[#16a34a]" },
+  paid: { label: "Pago", cls: "bg-[#16a34a]/10 text-[#16a34a]" },
+  rejected: { label: "Recusado", cls: "bg-short/15 text-[#dc2626]" },
+  cancelled: { label: "Cancelado", cls: "bg-[#f3f5f7] text-[#81858c]" },
 }
 
 const fetcher = async (url: string) => {
@@ -68,16 +68,12 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
   const list = data?.withdrawals ?? []
 
   return (
-    <section
-      id="historico"
-      aria-labelledby="withdraw-history-title"
-      className={cn("flex flex-col rounded-md border border-term-line bg-term-panel", className)}
-    >
-      <header className="flex items-center justify-between gap-3 border-b border-term-line px-4 py-3">
-        <h2 id="withdraw-history-title" className="text-sm font-semibold">
-          Histórico de saques
+    <section id="historico" aria-labelledby="withdraw-history-title" className={cn("mt-16", className)}>
+      <header className="flex items-end justify-between gap-3">
+        <h2 id="withdraw-history-title" className="text-2xl font-bold tracking-tight">
+          Saques recentes
         </h2>
-        {list.length > 0 && <span className="text-xs text-term-muted">{`${list.length} ${list.length === 1 ? "saque" : "saques"}`}</span>}
+        {list.length > 0 && <span className="text-sm text-[#81858c]">{`${list.length} ${list.length === 1 ? "saque" : "saques"}`}</span>}
       </header>
 
       {message && (
@@ -85,7 +81,7 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
           role="status"
           className={cn(
             "mx-4 mt-3 rounded px-3 py-2 text-xs leading-relaxed",
-            message.type === "ok" ? "bg-long/10 text-long" : "bg-short/10 text-short",
+            message.type === "ok" ? "bg-long/10 text-[#16a34a]" : "bg-[#dc2626]/10 text-[#dc2626]",
           )}
         >
           {message.text}
@@ -93,13 +89,13 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
       )}
 
       {isLoading ? (
-        <p className="px-4 py-6 text-center text-xs text-term-muted">Carregando…</p>
+        <p className="py-14 text-center text-sm text-[#81858c]">Carregando…</p>
       ) : error ? (
-        <p className="px-4 py-6 text-center text-xs text-short">Não foi possível carregar seus saques.</p>
+        <p className="py-14 text-center text-sm text-[#dc2626]">Não foi possível carregar seus saques.</p>
       ) : list.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-term-muted">Você ainda não solicitou nenhum saque.</p>
+        <p className="py-14 text-center text-sm text-[#81858c]">Nenhum registro encontrado</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-term-line">
+        <ul className="mt-4 flex flex-col divide-y divide-[#f0f1f3] border-t border-[#f0f1f3]">
           {list.map((w) => {
             const s = STATUS[w.status] ?? STATUS.pending
             const isConfirming = confirming === w.id
@@ -108,21 +104,21 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <p className="font-mono text-sm font-semibold">{`US$ ${usd(w.amount)}`}</p>
-                    <p className="truncate text-xs text-term-muted">
+                    <p className="truncate text-xs text-[#81858c]">
                       {w.target ? `${w.label} · ${w.target}` : w.label}
                     </p>
-                    <p className="text-xs text-term-muted">{when(w.createdAt)}</p>
+                    <p className="text-xs text-[#81858c]">{when(w.createdAt)}</p>
                   </div>
                   <span className={cn("shrink-0 rounded px-2 py-0.5 text-xs font-medium", s.cls)}>{s.label}</span>
                 </div>
 
                 {w.status === "rejected" && w.reason && (
-                  <p className="text-xs leading-relaxed text-term-muted">{`Motivo: ${w.reason}. O valor foi devolvido ao saldo.`}</p>
+                  <p className="text-xs leading-relaxed text-[#81858c]">{`Motivo: ${w.reason}. O valor foi devolvido ao saldo.`}</p>
                 )}
 
                 {w.status === "pending" &&
                   (isConfirming ? (
-                    <div className="flex flex-col gap-2 rounded border border-term-line bg-term-bg p-3">
+                    <div className="flex flex-col gap-2 rounded border border-[#e6e8eb] bg-[#f3f5f7] p-3">
                       <p className="text-xs leading-relaxed">
                         {`Cancelar este saque? US$ ${usd(w.amount)} voltam na hora para o seu saldo.`}
                       </p>
@@ -131,7 +127,7 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
                           type="button"
                           onClick={() => cancel(w)}
                           disabled={busy === w.id}
-                          className="h-9 flex-1 rounded bg-short text-xs font-semibold text-term-text transition-opacity hover:opacity-90 disabled:opacity-50"
+                          className="h-9 flex-1 rounded-lg bg-[#dc2626] text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                         >
                           {busy === w.id ? "Cancelando…" : "Sim, cancelar saque"}
                         </button>
@@ -139,7 +135,7 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
                           type="button"
                           onClick={() => setConfirming(null)}
                           disabled={busy === w.id}
-                          className="h-9 flex-1 rounded border border-term-line text-xs font-medium text-term-muted hover:text-term-text disabled:opacity-50"
+                          className="h-9 flex-1 rounded border border-[#e6e8eb] text-xs font-medium text-[#81858c] hover:text-[#121214] disabled:opacity-50"
                         >
                           Manter saque
                         </button>
@@ -152,7 +148,7 @@ export function WithdrawHistory({ className, onRefund }: { className?: string; o
                         setMessage(null)
                         setConfirming(w.id)
                       }}
-                      className="h-9 self-start rounded border border-term-line px-3 text-xs font-medium text-term-muted transition-colors hover:border-short hover:text-short"
+                      className="h-9 self-start rounded border border-[#e6e8eb] px-3 text-xs font-medium text-[#81858c] transition-colors hover:border-short hover:text-[#dc2626]"
                     >
                       Cancelar saque
                     </button>

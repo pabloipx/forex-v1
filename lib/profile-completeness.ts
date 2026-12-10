@@ -4,10 +4,7 @@ export type ProfileFields = {
   document_number?: string | null
   birth_date?: string | null
   country?: string | null
-  address_line?: string | null
   city?: string | null
-  state?: string | null
-  postal_code?: string | null
 }
 
 export type RequiredField = keyof ProfileFields
@@ -18,10 +15,7 @@ export const REQUIRED_FIELDS: { key: RequiredField; label: string }[] = [
   { key: "document_number", label: "CPF / Documento" },
   { key: "birth_date", label: "Data de nascimento" },
   { key: "country", label: "País" },
-  { key: "address_line", label: "Endereço" },
   { key: "city", label: "Cidade" },
-  { key: "state", label: "Estado" },
-  { key: "postal_code", label: "CEP" },
 ]
 
 const digits = (v: string) => v.replace(/\D/g, "")
@@ -55,11 +49,6 @@ function fieldProblem(key: RequiredField, raw: string | null | undefined, countr
       if (Number.isNaN(t)) return "data inválida"
       return (Date.now() - t) / (365.25 * 86400000) >= 18 ? null : "é necessário ter 18 anos"
     }
-    case "postal_code":
-      if (isBR) return digits(v).length === 8 ? null : "CEP deve ter 8 dígitos"
-      return v.length >= 3 ? null : "código postal inválido"
-    case "address_line":
-      return v.length >= 5 ? null : "endereço incompleto"
     default:
       return v.length >= 2 ? null : "inválido"
   }

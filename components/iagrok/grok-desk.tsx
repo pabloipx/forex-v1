@@ -25,7 +25,7 @@ function GrokLogo({ size }: { size: number }) {
       aria-hidden="true"
     >
       <span className="relative overflow-hidden rounded-full" style={{ width: size * 0.74, height: size * 0.74 }}>
-        <Image src="/images/grok-mascot.png" alt="" fill sizes={`${size}px`} className="scale-[1.42] object-cover" />
+        <Image src="/images/grok-mascot.webp" alt="" fill sizes={`${size}px`} className="scale-[1.42] object-cover" />
       </span>
     </span>
   )

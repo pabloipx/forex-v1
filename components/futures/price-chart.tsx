@@ -184,7 +184,7 @@ function PriceChartImpl({
     revalidateIfStale: false,
     dedupingInterval: 30_000,
     refreshInterval: 60_000,
-    keepPreviousData: false,
+    keepPreviousData: true,
   })
 
   const [editorOpen, setEditorOpen] = useState(false)
@@ -413,35 +413,47 @@ function PriceChartImpl({
     lineRef.current?.applyOptions({ priceFormat: fmt })
   }, [market.priceDecimals])
 
-  // Limpa o grafico ao trocar de mercado/intervalo para nao misturar series.
   useEffect(() => {
-    if (loadedKeyRef.current === key) return
-    lastCandleRef.current = null
-    barsRef.current = []
-    candleRef.current?.setData([])
-    lineRef.current?.setData([])
-    volumeRef.current?.setData([])
-    renderLegend(null)
-  }, [key])
-
-  useEffect(() => {
-    if (!candles || !candleRef.current) return
-    const t = (c: Candle) => c.time as UTCTimestamp
-    candleRef.current.setData(candles.map((c) => ({ time: t(c), open: c.open, high: c.high, low: c.low, close: c.close })))
-    lineRef.current?.setData(candles.map((c) => ({ time: t(c), value: c.close })))
-    volumeRef.current?.setData(
-      candles.map((c) => ({ time: t(c), value: c.volume, color: c.close >= c.open ? `${COLORS.up}55` : `${COLORS.down}55` })),
-    )
-    lastCandleRef.current = candles.at(-1) ? { ...candles.at(-1)! } : null
-    barsRef.current = candles.map((c) => ({ ...c }))
+    if (!candles?.length || !candleRef.current) return
+    const bars: Candle[] = []
+    let lastTime = -Infinity
+    for (const c of candles) {
+      const time = Math.floor(Number(c.time))
+      if (!Number.isFinite(time) || time <= lastTime) continue
+      const open = Number(c.open)
+      const close = Number(c.close)
+      const high = Number(c.high)
+      const low = Number(c.low)
+      if (![open, close, high, low].every(Number.isFinite)) continue
+      bars.push({
+        time,
+        open,
+        close,
+        high: Math.max(high, open, close),
+        low: Math.min(low, open, close),
+        volume: Number(c.volume) || 0,
+      })
+      lastTime = time
+    }
+    if (!bars.length) return
+    try {
+      candleRef.current.setData(bars.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close })))
+      lineRef.current?.setData(bars.map((c) => ({ time: c.time as UTCTimestamp, value: c.close })))
+      volumeRef.current?.setData(
+        bars.map((c) => ({ time: c.time as UTCTimestamp, value: c.volume, color: c.close >= c.open ? `${COLORS.up}55` : `${COLORS.down}55` })),
+      )
+    } catch (e) {
+      console.error("[v0] Falha ao desenhar velas", e)
+      return
+    }
+    lastCandleRef.current = { ...bars[bars.length - 1] }
+    barsRef.current = bars
     setBarsVersion((v) => v + 1)
     if (!hoverRef.current) renderLegend(lastCandleRef.current)
-    if (loadedKeyRef.current !== key) {
-      loadedKeyRef.current = key
-      chartRef.current?.timeScale().scrollToRealTime()
-    }
+    loadedKeyRef.current = key
+    chartRef.current?.timeScale().scrollToRealTime()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candles])
+  }, [candles, key])
 
   useEffect(() => {
     candleRef.current?.applyOptions({ visible: style === "candles" })
@@ -465,6 +477,7 @@ function PriceChartImpl({
       const step = INTERVAL_SECONDS[intervalRef.current]
       const now = Math.floor(Date.now() / 1000)
       let next: Candle
+      if (now < prev.time) return
       if (now < prev.time + step) {
         if (price === prev.close && price <= prev.high && price >= prev.low) return
         next = { ...prev, high: Math.max(prev.high, price), low: Math.min(prev.low, price), close: price }

@@ -1,7 +1,8 @@
 import type React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowRightLeft, Globe } from "lucide-react"
+import { ArrowRightLeft } from "lucide-react"
+import { LanguageMenuButton } from "@/components/i18n/language-picker"
 
 export const AUTH_ACCENT = "bg-blue-600 hover:bg-blue-700 text-white"
 export const AUTH_ACCENT_TEXT = "text-blue-600"
@@ -17,7 +18,7 @@ const STATS = [
 function HeroPanel() {
   return (
     <aside className="relative hidden lg:flex lg:w-1/2 flex-col justify-between overflow-hidden bg-gray-900">
-      <Image src="/images/signup-hero.png" alt="" fill priority sizes="50vw" className="object-cover" />
+      <Image src="/images/signup-hero.webp" alt="" fill priority sizes="50vw" className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/20" aria-hidden />
 
       <h2 className="relative z-10 ml-auto max-w-md px-12 pt-16 text-right text-4xl font-normal leading-tight text-white text-balance">
@@ -63,9 +64,7 @@ export function AuthLayout({ title, switchHref, switchLabel, overlay, children }
                 unoptimized
               />
             </Link>
-            <span className="absolute right-0 flex items-center text-gray-700" aria-label="Idioma: Português">
-              <Globe className="w-5 h-5" />
-            </span>
+            <LanguageMenuButton className="absolute right-0" />
           </div>
 
           <section className="rounded-2xl bg-white shadow-sm">
