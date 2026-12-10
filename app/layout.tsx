@@ -1,7 +1,10 @@
 import type React from "react"
 import type { Metadata, Viewport } from "next"
+import { cookies } from "next/headers"
 import { Inter, JetBrains_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
+import { LocaleProvider } from "@/components/i18n/locale-provider"
+import { LOCALE_COOKIE, LOCALE_HTML, parseLocale } from "@/lib/i18n/locale"
 import "./globals.css"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" })
@@ -23,14 +26,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const locale = parseLocale((await cookies()).get(LOCALE_COOKIE)?.value)
   return (
     <html
-      lang="pt-BR"
+      lang={LOCALE_HTML[locale]}
       className={`${inter.variable} ${jetbrainsMono.variable} bg-[#0B0F14]`}
       style={{ height: "100%" }}
       data-scroll-behavior="smooth"
@@ -45,7 +49,7 @@ export default function RootLayout({
           paddingRight: "env(safe-area-inset-right)",
         }}
       >
-        {children}
+        <LocaleProvider initialLocale={locale}>{children}</LocaleProvider>
         <Analytics />
       </body>
     </html>

@@ -24,6 +24,8 @@ import { TERM_THEME_COOKIE, type TermTheme } from "@/lib/futures/term-theme"
 import { cn } from "@/lib/utils"
 import { TwoFactor } from "@/components/settings/two-factor"
 import { ConnectedDevices } from "@/components/settings/connected-devices"
+import { LanguagePicker } from "@/components/i18n/language-picker"
+import { useLocale } from "@/components/i18n/locale-provider"
 
 export interface SettingsProfile {
   id: string
@@ -37,6 +39,7 @@ type Section = "profile" | "password" | "2fa" | "devices" | null
 
 export function SettingsView({ initialTheme, profile }: { initialTheme: TermTheme; profile: SettingsProfile }) {
   const router = useRouter()
+  const { t } = useLocale()
   const [theme, setTheme] = useState<TermTheme>(initialTheme)
   const [section, setSection] = useState<Section>(null)
   const [notifications, setNotifications] = useState(true)
@@ -65,7 +68,7 @@ export function SettingsView({ initialTheme, profile }: { initialTheme: TermThem
       )}
     >
       {section === "profile" ? (
-        <SubPage title="Editar perfil" onBack={() => setSection(null)}>
+        <SubPage title={t("settings.editProfile")} onBack={() => setSection(null)}>
           <ProfileForm
             profile={savedProfile}
             initial={initial}
@@ -76,14 +79,14 @@ export function SettingsView({ initialTheme, profile }: { initialTheme: TermThem
           />
         </SubPage>
       ) : section === "password" ? (
-        <SubPage title="Alterar senha" onBack={() => setSection(null)}>
+        <SubPage title={t("settings.changePassword")} onBack={() => setSection(null)}>
           <PasswordForm onDone={() => setSection(null)} />
         </SubPage>
       ) : (
-        <SubPage title="Configurações" onBack={() => router.back()}>
+        <SubPage title={t("settings.title")} onBack={() => router.back()}>
           <div className="flex flex-col gap-8">
             <section
-              aria-label="Resumo da conta"
+              aria-label={t("nav.account")}
               className="flex items-center gap-4 rounded-xl border border-term-line bg-term-panel p-5"
             >
               <Avatar src={savedProfile.avatar_url} initial={initial} size="md" />
@@ -96,53 +99,54 @@ export function SettingsView({ initialTheme, profile }: { initialTheme: TermThem
                 onClick={() => setSection("profile")}
                 className="rounded-full border border-term-line px-3.5 py-1.5 text-xs font-medium transition-colors hover:bg-term-line"
               >
-                Editar
+                {t("settings.edit")}
               </button>
             </section>
 
-            <Group title="Conta">
-              <NavRow icon={User} label="Editar perfil" hint="Nome, foto e telefone" onClick={() => setSection("profile")} />
-              <NavRow icon={Lock} label="Alterar senha" hint="Atualize sua senha de acesso" onClick={() => setSection("password")} />
+            <Group title={t("settings.account")}>
+              <NavRow icon={User} label={t("settings.editProfile")} hint={t("settings.editProfileHint")} onClick={() => setSection("profile")} />
+              <NavRow icon={Lock} label={t("settings.changePassword")} hint={t("settings.changePasswordHint")} onClick={() => setSection("password")} />
             </Group>
 
-            <Group title="Preferências">
+            <Group title={t("settings.preferences")}>
               <ToggleRow
                 icon={Bell}
-                label="Notificações"
-                hint="Alertas de ordens e depósitos"
+                label={t("settings.notifications")}
+                hint={t("settings.notificationsHint")}
                 checked={notifications}
                 onCheckedChange={setNotifications}
               />
               <ToggleRow
                 icon={Moon}
-                label="Modo escuro"
-                hint="Aplica à tela de negociação"
+                label={t("settings.darkMode")}
+                hint={t("settings.darkModeHint")}
                 checked={theme === "dark"}
                 onCheckedChange={toggleTheme}
               />
-              <Row icon={Globe} label="Idioma">
-                <span className="text-sm text-term-muted">Português (BR)</span>
-              </Row>
+              <div className="flex flex-col gap-2 px-4 py-3.5">
+                <RowContent icon={Globe} label={t("settings.language")} hint={t("settings.languageHint")} />
+                <LanguagePicker />
+              </div>
             </Group>
 
-            <Group title="Segurança">
+            <Group title={t("settings.security")}>
               <NavRow
                 icon={Smartphone}
-                label="Verificação em duas etapas"
-                hint="Adicione uma camada extra de segurança"
+                label={t("settings.twoFactor")}
+                hint={t("settings.twoFactorHint")}
                 onClick={() => setSection("2fa")}
               />
               <NavRow
                 icon={Shield}
-                label="Dispositivos conectados"
-                hint="Gerencie as sessões ativas"
+                label={t("settings.devices")}
+                hint={t("settings.devicesHint")}
                 onClick={() => setSection("devices")}
               />
             </Group>
 
             <footer className="flex flex-col items-center gap-1 pb-4 text-center">
               <span className="text-xs font-medium text-term-muted">Kryptobit v1.0.0</span>
-              <span className="text-xs text-term-muted/70">© 2026 Todos os direitos reservados</span>
+              <span className="text-xs text-term-muted/70">{t("settings.rights")}</span>
             </footer>
           </div>
         </SubPage>
@@ -152,6 +156,7 @@ export function SettingsView({ initialTheme, profile }: { initialTheme: TermThem
 }
 
 function SubPage({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
+  const { t } = useLocale()
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-term-line bg-term-panel/90 backdrop-blur">
@@ -159,7 +164,7 @@ function SubPage({ title, onBack, children }: { title: string; onBack: () => voi
           <button
             type="button"
             onClick={onBack}
-            aria-label="Voltar"
+            aria-label={t("settings.back")}
             className="-ml-2 flex size-9 items-center justify-center rounded-full text-term-muted transition-colors hover:bg-term-line hover:text-term-text"
           >
             <ChevronLeft className="size-5" aria-hidden="true" />
@@ -193,15 +198,6 @@ function RowContent({ icon: Icon, label, hint }: { icon: LucideIcon; label: stri
         <span className="truncate text-sm font-medium">{label}</span>
         {hint && <span className="truncate text-xs text-term-muted">{hint}</span>}
       </span>
-    </div>
-  )
-}
-
-function Row({ icon, label, hint, children }: { icon: LucideIcon; label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-      <RowContent icon={icon} label={label} hint={hint} />
-      {children}
     </div>
   )
 }

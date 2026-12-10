@@ -1,7 +1,8 @@
 import type React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowRightLeft, Globe } from "lucide-react"
+import { ArrowRightLeft } from "lucide-react"
+import { LanguageMenuButton } from "@/components/i18n/language-picker"
 
 export const AUTH_ACCENT = "bg-blue-600 hover:bg-blue-700 text-white"
 export const AUTH_ACCENT_TEXT = "text-blue-600"
@@ -63,9 +64,7 @@ export function AuthLayout({ title, switchHref, switchLabel, overlay, children }
                 unoptimized
               />
             </Link>
-            <span className="absolute right-0 flex items-center text-gray-700" aria-label="Idioma: Português">
-              <Globe className="w-5 h-5" />
-            </span>
+            <LanguageMenuButton className="absolute right-0" />
           </div>
 
           <section className="rounded-2xl bg-white shadow-sm">
