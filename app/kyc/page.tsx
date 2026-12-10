@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ExchangeTopbar } from "@/components/deposit/exchange-topbar"
 import {
   ArrowLeft,
   Upload,
@@ -248,133 +247,93 @@ export default function KYCPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
-      </div>
+      <KycShell onBack={() => router.back()}>
+        <div className="flex h-[50vh] items-center justify-center" role="status" aria-label="Carregando">
+          <Loader2 className="h-8 w-8 animate-spin text-[#2190ff]" />
+        </div>
+      </KycShell>
     )
   }
 
   if (kycStatus === "approved") {
     return (
-      <div className="min-h-screen bg-background">
-        <header className="sticky top-0 z-50 bg-card border-b border-border">
-          <div className="flex items-center justify-between p-4">
-            <button onClick={() => router.back()} className="p-2 hover:bg-muted rounded-lg">
-              <ArrowLeft className="h-5 w-5" />
+      <KycShell onBack={() => router.back()}>
+        <section className="flex flex-col items-center gap-4 rounded-xl border border-[#e6e8eb] bg-[#f7f8fa] px-6 py-10 text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#16a34a]/10 text-[#16a34a]">
+            <CheckCircle className="h-8 w-8" aria-hidden="true" />
+          </span>
+          <h2 className="text-2xl font-bold">Conta verificada</h2>
+          <p className="max-w-md text-sm leading-relaxed text-[#81858c]">
+            Sua identidade foi confirmada. Saques e os demais recursos da conta estão liberados.
+          </p>
+          <div className="mt-2 flex w-full max-w-sm flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => router.push("/withdraw")}
+              className="flex h-11 flex-1 items-center justify-center rounded-lg bg-[#121214] text-sm font-semibold text-white hover:opacity-90"
+            >
+              Sacar
             </button>
-            <h1 className="text-lg font-semibold">Verificação de Conta</h1>
-            <div className="w-9" />
+            <button
+              type="button"
+              onClick={() => router.push("/futures")}
+              className="flex h-11 flex-1 items-center justify-center rounded-lg border border-[#e6e8eb] bg-white text-sm font-semibold hover:bg-[#f7f8fa]"
+            >
+              Ir para o trading
+            </button>
           </div>
-        </header>
-
-        <div className="p-4 max-w-lg mx-auto">
-          <Card className="border-blue-500/30 bg-blue-500/5">
-            <CardContent className="pt-6">
-              <div className="text-center py-8">
-                <div className="w-20 h-20 rounded-full bg-blue-500/20 flex items-center justify-center mx-auto mb-6">
-                  <CheckCircle className="h-10 w-10 text-blue-500" />
-                </div>
-                <h2 className="text-2xl font-bold text-blue-500 mb-2">Conta Verificada</h2>
-                <p className="text-muted-foreground mb-6">
-                  Sua conta foi verificada com sucesso! Você tem acesso completo a todas as funcionalidades, incluindo
-                  saques.
-                </p>
-                <div className="space-y-3">
-                  <Button onClick={() => router.push("/withdraw")} className="w-full bg-blue-600 hover:bg-blue-700">
-                    Fazer Saque
-                  </Button>
-                  <Button onClick={() => router.push("/futures")} variant="outline" className="w-full">
-                    Voltar ao Trading
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+        </section>
+      </KycShell>
     )
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-card border-b border-border">
-        <div className="flex items-center justify-between p-4">
-          <button onClick={() => router.back()} className="p-2 hover:bg-muted rounded-lg">
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <h1 className="text-lg font-semibold">Verificação de Conta</h1>
-          <div className="w-9" />
-        </div>
-      </header>
-
-      <div className="p-4 max-w-lg mx-auto space-y-6">
-        {/* Success Message */}
+    <KycShell onBack={() => router.back()}>
+      <div className="flex flex-col gap-6">
         {success && (
-          <Card className="border-blue-500 bg-blue-500/10">
-            <CardContent className="pt-6">
-              <div className="text-center">
-                <CheckCircle className="h-12 w-12 text-blue-500 mx-auto mb-3" />
-                <p className="text-blue-500 font-semibold">Documentos enviados com sucesso!</p>
-                <p className="text-muted-foreground text-sm mt-2">Aguarde a análise em até 24 horas.</p>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-[#16a34a]/30 bg-[#16a34a]/5 px-4 py-6 text-center">
+            <CheckCircle className="h-10 w-10 text-[#16a34a]" aria-hidden="true" />
+            <p className="font-semibold text-[#16a34a]">Documentos enviados com sucesso</p>
+            <p className="text-sm text-[#81858c]">A análise leva até 24 horas.</p>
+          </div>
         )}
 
-        {/* Error Message */}
         {error && (
-          <Card className="border-red-500 bg-red-500/10">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-2 text-red-500">
-                <XCircle className="h-5 w-5" />
-                <p>{error}</p>
-              </div>
-            </CardContent>
-          </Card>
+          <div role="alert" className="flex items-start gap-2 rounded-xl bg-[#dc2626]/10 px-4 py-3 text-sm text-[#dc2626]">
+            <XCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <p>{error}</p>
+          </div>
         )}
 
-        {/* Status Card */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2">
-              {kycStatus === "pending" && <Clock className="h-5 w-5 text-blue-500" />}
-              {kycStatus === "rejected" && <XCircle className="h-5 w-5 text-red-500" />}
-              {kycStatus === "unverified" && <AlertTriangle className="h-5 w-5 text-blue-500" />}
-              Status da Verificação
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {kycStatus === "pending" && (
-              <div className="text-center py-4">
-                <Clock className="h-16 w-16 text-blue-500 mx-auto mb-4" />
-                <p className="text-blue-500 font-semibold text-lg">Em Análise</p>
-                <p className="text-muted-foreground mt-2">
-                  Seus documentos foram enviados e estão sendo analisados. Aguarde a aprovação em até 24 horas.
-                </p>
-              </div>
-            )}
-
-            {kycStatus === "rejected" && (
-              <div className="text-center py-4">
-                <XCircle className="h-16 w-16 text-red-500 mx-auto mb-4" />
-                <p className="text-red-500 font-semibold text-lg">Verificação Rejeitada</p>
-                {rejectionReason && <p className="text-muted-foreground mt-2">Motivo: {rejectionReason}</p>}
-                <p className="text-muted-foreground mt-2">Por favor, envie novos documentos.</p>
-              </div>
-            )}
-
-            {kycStatus === "unverified" && (
-              <div className="text-center py-4">
-                <AlertTriangle className="h-16 w-16 text-blue-500 mx-auto mb-4" />
-                <p className="text-blue-500 font-semibold text-lg">Aguardando Documento</p>
-                <p className="text-muted-foreground mt-2">
-                  Para realizar saques, você precisa verificar sua conta enviando seus documentos abaixo.
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <section className="rounded-xl border border-[#e6e8eb] bg-white p-5">
+          <h2 className="text-sm font-semibold">Status da verificação</h2>
+          {kycStatus === "pending" && (
+            <div className="mt-4 flex flex-col items-center gap-2 py-4 text-center">
+              <Clock className="h-10 w-10 text-[#c2410c]" aria-hidden="true" />
+              <p className="font-semibold">Em análise</p>
+              <p className="max-w-md text-sm leading-relaxed text-[#81858c]">
+                Seus documentos foram enviados e estão sendo analisados. A aprovação leva até 24 horas.
+              </p>
+            </div>
+          )}
+          {kycStatus === "rejected" && (
+            <div className="mt-4 flex flex-col items-center gap-2 py-4 text-center">
+              <XCircle className="h-10 w-10 text-[#dc2626]" aria-hidden="true" />
+              <p className="font-semibold text-[#dc2626]">Verificação recusada</p>
+              {rejectionReason && <p className="text-sm text-[#81858c]">{`Motivo: ${rejectionReason}`}</p>}
+              <p className="text-sm text-[#81858c]">Envie novos documentos para tentar de novo.</p>
+            </div>
+          )}
+          {kycStatus === "unverified" && (
+            <div className="mt-4 flex flex-col items-center gap-2 py-4 text-center">
+              <AlertTriangle className="h-10 w-10 text-[#2190ff]" aria-hidden="true" />
+              <p className="font-semibold">Aguardando documentos</p>
+              <p className="max-w-md text-sm leading-relaxed text-[#81858c]">
+                Para sacar, envie a frente e o verso do documento e uma selfie com ele.
+              </p>
+            </div>
+          )}
+        </section>
 
         {/* Upload Form - Show only if unverified or rejected (not when pending/in analysis) */}
         {(kycStatus === "unverified" || kycStatus === "rejected") && !success && (
@@ -454,43 +413,57 @@ export default function KYCPage() {
             />
 
             {/* Barra de envio fixa no rodapé com contador e progresso */}
-            <div className="sticky bottom-0 -mx-4 mt-2 border-t border-border bg-background/90 px-4 pb-4 pt-3 backdrop-blur">
-              <div className="mx-auto max-w-lg space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    {uploadedCount}/3 documentos enviados
-                  </span>
-                  <div className="flex gap-1.5">
-                    {[documentFrontPath, documentBackPath, selfiePath].map((p, i) => (
-                      <span
-                        key={i}
-                        className={`h-1.5 w-8 rounded-full transition-colors ${p ? "bg-blue-500" : "bg-muted"}`}
-                      />
-                    ))}
-                  </div>
+            <div className="sticky bottom-0 -mx-4 border-t border-[#f0f1f3] bg-white/95 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[#81858c]">{`${uploadedCount}/3 documentos enviados`}</span>
+                <div className="flex gap-1.5">
+                  {[documentFrontPath, documentBackPath, selfiePath].map((p, i) => (
+                    <span
+                      key={i}
+                      className={`h-1.5 w-8 rounded-full ${p ? "bg-[#121214]" : "bg-[#e6e8eb]"}`}
+                    />
+                  ))}
                 </div>
-                <Button
-                  className="h-13 w-full bg-blue-600 py-4 text-base font-semibold hover:bg-blue-700 disabled:opacity-50"
-                  onClick={handleSubmit}
-                  disabled={submitting || !allUploaded}
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                      Enviando...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="mr-2 h-5 w-5" />
-                      {allUploaded ? "Enviar Documentos" : `Envie os ${3 - uploadedCount} documentos restantes`}
-                    </>
-                  )}
-                </Button>
               </div>
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={submitting || !allUploaded}
+                className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#121214] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+              >
+                {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" aria-hidden="true" />}
+                {submitting
+                  ? "Enviando..."
+                  : allUploaded
+                    ? "Enviar documentos"
+                    : `Envie os ${3 - uploadedCount} documentos restantes`}
+              </button>
             </div>
           </>
         )}
       </div>
+    </KycShell>
+  )
+}
+
+function KycShell({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-white font-sans text-[#121214]">
+      <ExchangeTopbar />
+      <header className="border-b border-[#f0f1f3] bg-white">
+        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5 sm:px-8">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Voltar"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e6e8eb] text-[#121214] transition-colors hover:bg-[#f7f8fa]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <h1 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">Verificação de conta</h1>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-8">{children}</main>
     </div>
   )
 }
@@ -519,60 +492,57 @@ function DocumentStep({
   onPick: () => void
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+    <div className="overflow-hidden rounded-xl border border-[#e6e8eb] bg-white">
       <div className="flex items-start gap-3 p-4 pb-3">
-        <div
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${
-            uploaded ? "bg-blue-500 text-white" : "bg-muted text-muted-foreground"
+        <span
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-medium ${
+            uploaded ? "bg-[#121214] text-white" : "bg-[#f3f5f7] text-[#81858c]"
           }`}
         >
-          {uploaded ? <Check className="h-4 w-4" /> : step}
-        </div>
+          {uploaded ? <Check className="h-4 w-4" aria-hidden="true" /> : step}
+        </span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-foreground">
-            <span className="text-muted-foreground">{icon}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[#81858c]">{icon}</span>
             <h3 className="font-semibold leading-tight">{title}</h3>
           </div>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground text-pretty">{description}</p>
+          <p className="mt-1 text-sm leading-relaxed text-[#81858c] text-pretty">{description}</p>
         </div>
       </div>
 
       <div className="px-4 pb-4">
         {preview ? (
-          <div className="relative overflow-hidden rounded-xl border border-border">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview || "/placeholder.svg"} alt={alt} className="h-48 w-full object-cover" />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-            <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-blue-500 px-2.5 py-1 text-xs font-medium text-white shadow">
-              <CheckCircle className="h-3.5 w-3.5" />
+          <div className="relative overflow-hidden rounded-xl border border-[#e6e8eb]">
+            <img src={preview} alt={alt} className="h-48 w-full object-cover" />
+            <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#121214] px-2.5 py-1 text-xs font-medium text-white">
+              <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Enviado
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="absolute bottom-3 right-3 bg-white/90 text-black hover:bg-white"
+            </span>
+            <button
+              type="button"
               onClick={onPick}
               disabled={uploading}
+              className="absolute bottom-3 right-3 h-9 rounded-lg bg-white px-3 text-sm font-medium text-[#121214] hover:bg-[#f7f8fa] disabled:opacity-50"
             >
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Trocar"}
-            </Button>
+            </button>
           </div>
         ) : (
           <button
             type="button"
             onClick={onPick}
             disabled={uploading}
-            className="group flex w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-muted/30 py-8 transition-colors hover:border-blue-500 hover:bg-blue-500/5 disabled:cursor-not-allowed disabled:opacity-60"
+            className="group flex w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#e6e8eb] bg-[#f7f8fa] py-8 transition-colors hover:border-[#2190ff] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {uploading ? (
-              <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+              <Loader2 className="h-8 w-8 animate-spin text-[#2190ff]" />
             ) : (
               <>
-                <span className="rounded-full bg-blue-500/10 p-3 transition-colors group-hover:bg-blue-500/20">
-                  <Camera className="h-6 w-6 text-blue-500" />
+                <span className="rounded-full bg-white p-3 text-[#121214] ring-1 ring-[#e6e8eb]">
+                  <Camera className="h-6 w-6" aria-hidden="true" />
                 </span>
-                <span className="text-sm font-medium text-foreground">{actionLabel}</span>
-                <span className="text-xs text-muted-foreground">Formatos aceitos: JPG, PNG, WEBP</span>
+                <span className="text-sm font-medium">{actionLabel}</span>
+                <span className="text-xs text-[#81858c]">Formatos aceitos: JPG, PNG, WEBP</span>
               </>
             )}
           </button>
