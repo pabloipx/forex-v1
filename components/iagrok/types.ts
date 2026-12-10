@@ -67,6 +67,7 @@ export interface GrokSnapshot {
   balance: number
   balances: { demo: number; real: number }
   positions: GrokPosition[]
+  gate: { enabled: boolean; minUsd: number }
 }
 
 export const usd = (v: number, digits = 2) =>

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { ArrowDownToLine, ArrowUpFromLine, Loader2 } from "lucide-react"
+import { ArrowDownToLine, ArrowUpFromLine, Bot, Loader2, type LucideIcon } from "lucide-react"
 import { fmtBrl, usdToBrlClient, useUsdBrlQuote } from "@/components/deposit/pix-conversion"
 import { cn } from "@/lib/utils"
 import { ErrorNote, Panel } from "./ui"
@@ -16,6 +16,8 @@ type FieldKey =
   | "crypto_min_usd"
   | "withdraw_min_usd"
   | "withdrawal_processing_hours"
+  | "grok_min_usd"
+  | "grok_min_enabled"
 
 const DEFAULTS: Record<FieldKey, string> = {
   deposit_min_usd: "100",
@@ -24,6 +26,8 @@ const DEFAULTS: Record<FieldKey, string> = {
   pix_fx_spread_percent: "0",
   withdraw_min_usd: "100",
   withdrawal_processing_hours: "72",
+  grok_min_usd: "6000",
+  grok_min_enabled: "true",
 }
 
 const fetcher = async (url: string): Promise<Settings> => {
@@ -40,16 +44,22 @@ export function LimitsSection() {
   const { data, error, mutate } = useSWR("/api/admin/settings", fetcher, { revalidateOnFocus: false })
   const { data: quote } = useUsdBrlQuote()
   const [draft, setDraft] = useState<Partial<Record<FieldKey, string>>>({})
-  const [saving, setSaving] = useState<"deposit" | "withdraw" | null>(null)
+  const [saving, setSaving] = useState<"deposit" | "withdraw" | "grok" | null>(null)
 
   const val = (k: FieldKey) => draft[k] ?? clean(data?.[k], DEFAULTS[k])
   const set = (k: FieldKey) => (v: string) => setDraft((d) => ({ ...d, [k]: v }))
   const rate = quote?.market_rate ?? null
   const brlHint = (usd: number) => (rate && usd > 0 ? `≈ R$ ${fmtBrl(usdToBrlClient(usd, rate))} na cotação atual` : undefined)
 
-  const save = async (group: "deposit" | "withdraw", keys: FieldKey[]) => {
-    const body = Object.fromEntries(keys.map((k) => [k, toNum(val(k))]))
-    if (Object.values(body).some((n) => !Number.isFinite(n))) {
+  const save = async (group: "deposit" | "withdraw" | "grok", keys: FieldKey[]) => {
+    const body =
+      group === "grok"
+        ? {
+            grok_min_enabled: val("grok_min_enabled") !== "false",
+            grok_min_usd: toNum(val("grok_min_usd")),
+          }
+        : Object.fromEntries(keys.map((k) => [k, toNum(val(k))]))
+    if (Object.values(body).some((n) => typeof n === "number" && !Number.isFinite(n))) {
       toast.error("Preencha os valores com números válidos")
       return
     }
@@ -68,7 +78,9 @@ export function LimitsSection() {
         return next
       })
       await mutate()
-      toast.success(group === "deposit" ? "Limites de depósito salvos" : "Limites de saque salvos")
+      toast.success(
+        group === "deposit" ? "Limites de depósito salvos" : group === "withdraw" ? "Limites de saque salvos" : "Regra da IA Grok salva",
+      )
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -78,6 +90,7 @@ export function LimitsSection() {
 
   const depMin = toNum(val("deposit_min_usd"))
   const wdMin = toNum(val("withdraw_min_usd"))
+  const grokOn = val("grok_min_enabled") !== "false"
 
   return (
     <div className="flex flex-col gap-4">
@@ -133,6 +146,73 @@ export function LimitsSection() {
           />
         </Panel>
       </div>
+
+      <Panel title="IA Grok" action={<GroupIcon icon={Bot} tone="up" />}>
+        <div className="flex flex-col gap-4 p-4">
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-term-line bg-term-bg px-4 py-3">
+            <div className="flex min-w-0 flex-col">
+              <p className="text-sm font-medium text-term-text">Exigir saldo mínimo</p>
+              <p className="text-xs text-term-muted">
+                {grokOn
+                  ? "O cliente só liga o robô com saldo real igual ou acima do valor."
+                  : "Desligado: qualquer cliente pode ligar a IA Grok."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={grokOn}
+              aria-label="Exigir saldo mínimo para a IA Grok"
+              disabled={!data}
+              onClick={() => set("grok_min_enabled")(grokOn ? "false" : "true")}
+              className={cn(
+                "relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50",
+                grokOn ? "bg-primary" : "bg-term-line",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-1 size-5 rounded-full bg-white transition-transform",
+                  grokOn ? "right-1" : "left-1",
+                )}
+              />
+            </button>
+          </div>
+
+          <div className={cn("grid gap-4 sm:grid-cols-2", !grokOn && "opacity-50")}>
+            <Field
+              id="grok-min"
+              label="Mínimo para operar"
+              prefix="US$"
+              value={val("grok_min_usd")}
+              onChange={set("grok_min_usd")}
+              hint="Saldo real exigido para ligar o robô"
+            />
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-term-muted">Atalho</span>
+              <button
+                type="button"
+                disabled={!grokOn || !data}
+                onClick={() => set("grok_min_usd")("6000")}
+                className={cn(
+                  "h-11 rounded-lg border px-3 text-left text-sm font-semibold transition-colors disabled:opacity-50",
+                  val("grok_min_usd") === "6000"
+                    ? "border-primary bg-primary/10 text-term-text"
+                    : "border-term-line bg-term-bg text-term-muted hover:text-term-text",
+                )}
+              >
+                Pedir US$ 6.000
+              </button>
+              <p className="text-xs text-term-muted">Define o corte em seis mil dólares</p>
+            </div>
+          </div>
+        </div>
+        <Footer
+          busy={saving === "grok"}
+          disabled={!data}
+          onSave={() => save("grok", ["grok_min_enabled", "grok_min_usd"])}
+        />
+      </Panel>
       <p className="px-1 text-xs leading-relaxed text-term-muted">
         {`Os limites valem na hora para novos pedidos e são validados também no servidor. Cotação de referência: ${
           rate ? `1 USD = R$ ${rate.toFixed(4)}` : "carregando..."
@@ -142,7 +222,7 @@ export function LimitsSection() {
   )
 }
 
-function GroupIcon({ icon: Icon, tone }: { icon: typeof ArrowDownToLine; tone: "up" | "down" }) {
+function GroupIcon({ icon: Icon, tone }: { icon: LucideIcon; tone: "up" | "down" }) {
   return (
     <span className={cn("flex size-7 items-center justify-center rounded-md", tone === "up" ? "bg-long/15 text-long" : "bg-short/15 text-short")}>
       <Icon className="size-4" aria-hidden="true" />

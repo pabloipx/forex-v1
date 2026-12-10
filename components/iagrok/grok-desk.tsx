@@ -16,7 +16,7 @@ import { GrokSettingsDialog } from "./grok-settings"
 import { GrokMinDepositDialog } from "./grok-min-deposit-dialog"
 import type { GrokSettings, GrokSnapshot } from "./types"
 import { pair, signedUsd, usd } from "./types"
-import { GROK_MIN_BALANCE_USD } from "@/lib/iagrok/constants"
+import { DEFAULT_GROK_MIN_BALANCE_USD } from "@/lib/iagrok/constants"
 
 /** Logo do Grok Bot: mascote branco dentro de um quadrado escuro arredondado (como no app original). */
 function GrokLogo({ size }: { size: number }) {
@@ -90,7 +90,8 @@ export function GrokDesk() {
   )
 
   const realBalance = data?.balances.real ?? 0
-  const canStartGrok = realBalance >= GROK_MIN_BALANCE_USD
+  const gate = data?.gate ?? { enabled: true, minUsd: DEFAULT_GROK_MIN_BALANCE_USD }
+  const canStartGrok = !gate.enabled || realBalance >= gate.minUsd
 
   const submit = async (settings: GrokSettings, start: boolean, confirmReal: boolean) => {
     if (start && !canStartGrok) {
@@ -106,7 +107,8 @@ export function GrokDesk() {
   const toggle = async () => {
     if (!data) return
     if (!running) {
-      setMinDepositOpen(true)
+      if (canStartGrok) setSettingsOpen(true)
+      else setMinDepositOpen(true)
       return
     }
     setBusy(true)
@@ -302,6 +304,7 @@ export function GrokDesk() {
         open={minDepositOpen}
         onOpenChange={setMinDepositOpen}
         realBalance={realBalance}
+        minUsd={gate.minUsd}
         onContinue={canStartGrok ? () => setSettingsOpen(true) : undefined}
       />
     </div>

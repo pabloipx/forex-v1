@@ -3,22 +3,23 @@
 import Link from "next/link"
 import { Wallet } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { GROK_MIN_BALANCE_USD } from "@/lib/iagrok/constants"
 import { usd } from "./types"
 
 export function GrokMinDepositDialog({
   open,
   onOpenChange,
   realBalance,
+  minUsd,
   onContinue,
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
   realBalance: number
+  minUsd: number
   onContinue?: () => void
 }) {
-  const canOperate = realBalance >= GROK_MIN_BALANCE_USD
-  const missing = Math.max(0, GROK_MIN_BALANCE_USD - realBalance)
+  const canOperate = realBalance >= minUsd
+  const missing = Math.max(0, minUsd - realBalance)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -26,8 +27,7 @@ export function GrokMinDepositDialog({
         <DialogHeader>
           <DialogTitle className="text-gk-ink">IA Grok</DialogTitle>
           <DialogDescription className="text-sm leading-relaxed text-gk-muted">
-            A IA Grok só funciona para quem depositou no mínimo US$ {usd(GROK_MIN_BALANCE_USD, 0)} na conta para
-            operar.
+            {`A IA Grok só funciona para quem depositou no mínimo US$ ${usd(minUsd, 0)} na conta para operar.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -40,7 +40,7 @@ export function GrokMinDepositDialog({
               <span className="text-xs font-semibold uppercase tracking-wider text-gk-muted">Saldo real</span>
               <span className="font-mono text-lg font-bold tabular-nums">{`$${usd(realBalance)}`}</span>
               {!canOperate && (
-                <span className="text-xs text-gk-red">{`Faltam US$ ${usd(missing)} para o mínimo de US$ ${usd(GROK_MIN_BALANCE_USD, 0)}.`}</span>
+                <span className="text-xs text-gk-red">{`Faltam US$ ${usd(missing)} para o mínimo de US$ ${usd(minUsd, 0)}.`}</span>
               )}
             </div>
           </div>

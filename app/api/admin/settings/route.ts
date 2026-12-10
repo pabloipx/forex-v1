@@ -111,6 +111,21 @@ export async function POST(request: Request) {
       await upsertSetting(adminClient, "pix_fx_spread_percent", String(Math.round(spread * 100) / 100))
     }
 
+    if (body.grok_min_enabled !== undefined) {
+      await upsertSetting(adminClient, "grok_min_enabled", String(Boolean(body.grok_min_enabled)))
+    }
+
+    if (body.grok_min_usd !== undefined) {
+      const grokMin = Number(body.grok_min_usd)
+      if (!Number.isFinite(grokMin) || grokMin < 1 || grokMin > 1_000_000) {
+        return NextResponse.json(
+          { error: "O saldo mínimo da IA Grok deve ficar entre US$ 1 e US$ 1.000.000." },
+          { status: 400 },
+        )
+      }
+      await upsertSetting(adminClient, "grok_min_usd", String(Math.round(grokMin * 100) / 100))
+    }
+
     // Prazo de processamento de saque, apenas informativo para o usuario.
     if (body.withdrawal_processing_hours !== undefined) {
       const hours = Number(body.withdrawal_processing_hours)
