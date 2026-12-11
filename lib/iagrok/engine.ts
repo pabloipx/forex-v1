@@ -7,6 +7,7 @@ import { ensureMarketSettings } from "@/lib/futures/market-settings"
 import { closePosition, placeOrder, setTpSl, sweep } from "@/lib/futures/engine"
 import { assertCanOpen } from "@/lib/futures/user-status"
 import { TradingError } from "@/lib/futures/errors"
+import { GROK_PAUSED } from "@/lib/iagrok/constants"
 
 export const grokSettingsSchema = z.object({
   account: z.enum(["demo", "real"]),
@@ -267,6 +268,10 @@ async function alignRobotStops(
 export async function tick(userId: string) {
   const admin = db()
   const bot = await getBot(userId)
+  if (GROK_PAUSED) {
+    if (bot.running) await saveBot(userId, { running: false })
+    return getBot(userId)
+  }
   if (!bot.running) return bot
 
   const cutoff = new Date(Date.now() - TICK_MS).toISOString()

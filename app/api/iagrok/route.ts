@@ -2,6 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/server"
 import { errorResponse, requireUser } from "@/lib/futures/http"
+import { GROK_PAUSED, grokPausedMessage } from "@/lib/iagrok/constants"
 import { getBot, grokSettingsSchema, listEvents, performance, saveBot, syncClosed, tick } from "@/lib/iagrok/engine"
 import { sweep } from "@/lib/futures/engine"
 
@@ -48,7 +49,7 @@ export async function GET() {
     await sweep(user.id).catch((e) => console.error("[iagrok] sweep falhou:", (e as Error).message))
     const data = await snapshot(user.id)
     // Cada consulta da página também faz o robô rodar (no máximo uma rodada a cada 20s).
-    if (data.running) after(() => tick(user.id).catch((e) => console.error("[iagrok]", (e as Error).message)))
+    if (data.running && !GROK_PAUSED) after(() => tick(user.id).catch((e) => console.error("[iagrok]", (e as Error).message)))
     return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } })
   } catch (e) {
     return errorResponse(e)
@@ -70,6 +71,9 @@ export async function POST(request: NextRequest) {
     }
     const a = parsed.data
     if (a.action === "start") {
+      if (GROK_PAUSED) {
+        return NextResponse.json({ error: grokPausedMessage() }, { status: 403 })
+      }
       if (a.settings.account === "real" && !a.confirmReal) {
         return NextResponse.json({ error: "Confirme que o robô vai operar com saldo real" }, { status: 400 })
       }

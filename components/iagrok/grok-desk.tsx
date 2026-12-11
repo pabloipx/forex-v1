@@ -13,6 +13,8 @@ import { GrokOrbit } from "./grok-orbit"
 import { GrokChart } from "./grok-chart"
 import { GrokLog } from "./grok-log"
 import { GrokSettingsDialog } from "./grok-settings"
+import { GrokPausedDialog } from "./grok-paused-dialog"
+import { GROK_PAUSED } from "@/lib/iagrok/constants"
 import type { GrokSettings, GrokSnapshot } from "./types"
 import { pair, signedUsd, usd } from "./types"
 
@@ -64,6 +66,7 @@ function uptime(from: string | null) {
 export function GrokDesk() {
   const { data, error, mutate, isLoading } = useSWR<GrokSnapshot>("/api/iagrok", fetcher, { refreshInterval: 3000, keepPreviousData: true })
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [pausedOpen, setPausedOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const running = data?.running ?? false
@@ -87,6 +90,11 @@ export function GrokDesk() {
   )
 
   const submit = async (settings: GrokSettings, start: boolean, confirmReal: boolean) => {
+    if (start && GROK_PAUSED) {
+      setSettingsOpen(false)
+      setPausedOpen(true)
+      return
+    }
     const next = await send(start ? { action: "start", settings, confirmReal } : { action: "save", settings })
     await mutate(next, { revalidate: false })
     toast.success(start ? "Robô ligado. Primeira varredura feita." : "Configuração salva")
@@ -95,6 +103,10 @@ export function GrokDesk() {
   const toggle = async () => {
     if (!data) return
     if (!running) {
+      if (GROK_PAUSED) {
+        setPausedOpen(true)
+        return
+      }
       setSettingsOpen(true)
       return
     }
@@ -286,6 +298,7 @@ export function GrokDesk() {
           onSubmit={submit}
         />
       )}
+      <GrokPausedDialog open={pausedOpen} onOpenChange={setPausedOpen} />
     </div>
   )
 }
