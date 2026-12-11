@@ -34,21 +34,20 @@ export function GrokSettingsDialog({
   const [form, setForm] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, String(v)])),
   )
-  const [account, setAccount] = useState(initial.account)
   const [confirmReal, setConfirmReal] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
   const parsed = Object.fromEntries(FIELDS.map((f) => [f.key, Number(String(form[f.key]).replace(",", "."))])) as Record<string, number>
   const invalid = FIELDS.find((f) => !Number.isFinite(parsed[f.key]) || parsed[f.key] < f.min || parsed[f.key] > f.max)
-  const settings = { account, ...parsed } as GrokSettings
+  const settings = { account: "real" as const, ...parsed }
 
   const submit = async (start: boolean) => {
     if (invalid) {
       setError(`${invalid.label}: entre ${invalid.min} e ${invalid.max}`)
       return
     }
-    if (start && account === "real" && !confirmReal) {
+    if (start && !confirmReal) {
       setError("Confirme que o robô vai operar com o seu saldo real")
       return
     }
@@ -64,9 +63,6 @@ export function GrokSettingsDialog({
     }
   }
 
-  const seg = (on: boolean) =>
-    cn("flex h-11 flex-1 flex-col items-center justify-center rounded-lg text-sm font-semibold transition-colors", on ? "bg-gk-ink text-gk-card" : "text-gk-muted hover:text-gk-ink")
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto border-gk-line bg-gk-card text-gk-ink sm:max-w-lg">
@@ -78,15 +74,9 @@ export function GrokSettingsDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
-          <div role="radiogroup" aria-label="Conta" className="flex gap-1 rounded-xl bg-gk-bg p-1">
-            <button type="button" role="radio" aria-checked={account === "demo"} className={seg(account === "demo")} onClick={() => setAccount("demo")}>
-              Conta demo
-              <span className="text-[11px] font-normal opacity-70">{`$${usd(balances.demo ?? 0)}`}</span>
-            </button>
-            <button type="button" role="radio" aria-checked={account === "real"} className={seg(account === "real")} onClick={() => setAccount("real")}>
-              Conta real
-              <span className="text-[11px] font-normal opacity-70">{`$${usd(balances.real ?? 0)}`}</span>
-            </button>
+          <div className="flex items-center justify-between rounded-xl bg-gk-bg px-4 py-3">
+            <span className="text-sm font-semibold">Conta real</span>
+            <span className="font-mono text-sm tabular-nums text-gk-muted">{`$${usd(balances.real ?? 0)}`}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -107,12 +97,10 @@ export function GrokSettingsDialog({
             ))}
           </div>
 
-          {account === "real" && (
-            <label className="flex items-start gap-2 rounded-lg border border-gk-red/30 bg-gk-red/5 p-3 text-xs leading-relaxed text-gk-ink">
-              <input type="checkbox" checked={confirmReal} onChange={(e) => setConfirmReal(e.target.checked)} className="mt-0.5 size-4 accent-[#dc2626]" />
-              <span>Entendo que o robô vai abrir posições com o meu saldo real e que operações alavancadas podem gerar perdas.</span>
-            </label>
-          )}
+          <label className="flex items-start gap-2 rounded-lg border border-gk-red/30 bg-gk-red/5 p-3 text-xs leading-relaxed text-gk-ink">
+            <input type="checkbox" checked={confirmReal} onChange={(e) => setConfirmReal(e.target.checked)} className="mt-0.5 size-4 accent-[#dc2626]" />
+            <span>Entendo que o robô vai abrir posições com o meu saldo real e que operações alavancadas podem gerar perdas.</span>
+          </label>
 
           <p className="text-[11px] leading-relaxed text-gk-muted">
             As posições abertas pelo robô aparecem nas suas posições normais, marcadas como Robô, e podem ser fechadas a qualquer momento.

@@ -74,14 +74,16 @@ export async function POST(request: NextRequest) {
       if (GROK_PAUSED) {
         return NextResponse.json({ error: grokPausedMessage() }, { status: 403 })
       }
-      if (a.settings.account === "real" && !a.confirmReal) {
-        return NextResponse.json({ error: "Confirme que o robô vai operar com saldo real" }, { status: 400 })
+      a.settings.account = "real"
+      if (!a.confirmReal) {
+        return NextResponse.json({ error: "Confirme que o robô vai operar com o seu saldo real" }, { status: 400 })
       }
       await saveBot(user.id, { running: true, settings: a.settings })
       await tick(user.id)
     } else if (a.action === "stop") {
       await saveBot(user.id, { running: false })
     } else {
+      a.settings.account = "real"
       await saveBot(user.id, { settings: a.settings })
     }
     return NextResponse.json(await snapshot(user.id))

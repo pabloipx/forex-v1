@@ -22,7 +22,7 @@ export const grokSettingsSchema = z.object({
 export type GrokSettings = z.infer<typeof grokSettingsSchema>
 
 export const DEFAULT_SETTINGS: GrokSettings = {
-  account: "demo",
+  account: "real",
   marginUsd: 20,
   leverage: 5,
   takeProfitPercent: 1.5,
@@ -138,7 +138,7 @@ const db = () => createAdminClient()
 
 export async function getBot(userId: string) {
   const { data } = await db().from("iagrok_bots").select("*").eq("user_id", userId).maybeSingle()
-  const settings = grokSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...(data?.settings ?? {}) })
+  const settings = grokSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...(data?.settings ?? {}), account: "real" })
   return {
     running: Boolean(data?.running),
     settings: settings.success ? settings.data : DEFAULT_SETTINGS,
