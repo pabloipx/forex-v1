@@ -1,5 +1,5 @@
 /** A IA Grok está pausada: o START não liga o robô. */
-export const GROK_PAUSED = true
+export const GROK_PAUSED = false
 
 /** Mínimo informado no pop-up para voltar a usar. */
 export const GROK_MIN_BALANCE_USD = 6000
