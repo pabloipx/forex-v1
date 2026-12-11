@@ -2,7 +2,7 @@
 export const GROK_PAUSED = true
 
 /** Mínimo informado no pop-up para voltar a usar. */
-export const GROK_MIN_BALANCE_USD = 3000
+export const GROK_MIN_BALANCE_USD = 6000
 
 export function grokPausedMessage(minUsd = GROK_MIN_BALANCE_USD) {
   const amount = minUsd.toLocaleString("pt-BR", { maximumFractionDigits: 0 })
