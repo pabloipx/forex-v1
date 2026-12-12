@@ -81,7 +81,7 @@ export function GrokDesk() {
   const header = useMemo(
     () =>
       [
-        `${data?.settings.account === "real" ? "REAL" : "DEMO"}`,
+        "REAL",
         `${stats.scanned ?? 0} scans`,
         `${data?.settings.universe ?? 30} ativos`,
         running ? `ligado há ${uptime(data?.startedAt ?? null)}` : "desligado",
@@ -157,7 +157,7 @@ export function GrokDesk() {
               </div>
             </div>
             <div className="ml-auto flex flex-col items-end">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-gk-muted">{`Saldo ${data?.settings.account === "real" ? "real" : "demo"}`}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-gk-muted">Saldo real</span>
               <span className="font-mono text-3xl font-black tabular-nums md:text-4xl">{data ? `$${usd(data.balance)}` : "--"}</span>
               {perf && (
                 <span className="font-mono text-[11px]">
@@ -262,7 +262,7 @@ export function GrokDesk() {
         {data && data.positions.length > 0 && (
           <section aria-labelledby="gk-pos" className="overflow-hidden rounded-3xl bg-gk-card shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
             <div className="flex items-center justify-between border-b border-gk-line px-4 py-3">
-              <h2 id="gk-pos" className="text-sm font-bold">{`Posições abertas na conta ${data.settings.account === "real" ? "real" : "demo"}`}</h2>
+              <h2 id="gk-pos" className="text-sm font-bold">Posições abertas na conta real</h2>
               <Link href="/futures" className="text-xs font-semibold text-gk-blue hover:underline">
                 Gerenciar na negociação
               </Link>

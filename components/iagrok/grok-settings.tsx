@@ -40,7 +40,7 @@ export function GrokSettingsDialog({
 
   const parsed = Object.fromEntries(FIELDS.map((f) => [f.key, Number(String(form[f.key]).replace(",", "."))])) as Record<string, number>
   const invalid = FIELDS.find((f) => !Number.isFinite(parsed[f.key]) || parsed[f.key] < f.min || parsed[f.key] > f.max)
-  const settings = { account: "real" as const, ...parsed }
+  const settings = { account: "real" as const, ...parsed } as GrokSettings
 
   const submit = async (start: boolean) => {
     if (invalid) {
