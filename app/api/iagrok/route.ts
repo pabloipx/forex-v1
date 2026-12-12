@@ -2,6 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/server"
 import { errorResponse, requireUser } from "@/lib/futures/http"
+import { getGrokMinGate, grokMinError } from "@/lib/iagrok/constants"
 import { getBot, grokSettingsSchema, listEvents, performance, saveBot, syncClosed, tick } from "@/lib/iagrok/engine"
 import { sweep } from "@/lib/futures/engine"
 
@@ -13,7 +14,7 @@ async function snapshot(userId: string) {
   const bot = await getBot(userId)
   const isDemo = bot.settings.account === "demo"
   const admin = createAdminClient()
-  const [events, perf, balance, positions] = await Promise.all([
+  const [events, perf, balance, positions, gate] = await Promise.all([
     listEvents(userId),
     performance(userId, isDemo),
     admin.from("user_balances").select("balance_real, balance_demo").eq("user_id", userId).maybeSingle(),
@@ -24,11 +25,13 @@ async function snapshot(userId: string) {
       .eq("is_demo", isDemo)
       .eq("status", "open")
       .order("opened_at", { ascending: false }),
+    getGrokMinGate(admin),
   ])
   return {
     ...bot,
     events,
     performance: perf,
+    gate,
     balance: Number((isDemo ? balance.data?.balance_demo : balance.data?.balance_real) ?? 0),
     balances: { demo: Number(balance.data?.balance_demo ?? 0), real: Number(balance.data?.balance_real ?? 0) },
     positions: (positions.data ?? []).map((p) => ({
@@ -72,6 +75,14 @@ export async function POST(request: NextRequest) {
     if (a.action === "start") {
       if (a.settings.account === "real" && !a.confirmReal) {
         return NextResponse.json({ error: "Confirme que o robô vai operar com saldo real" }, { status: 400 })
+      }
+      const admin = createAdminClient()
+      const [gate, balRes] = await Promise.all([
+        getGrokMinGate(admin),
+        admin.from("user_balances").select("balance_real").eq("user_id", user.id).maybeSingle(),
+      ])
+      if (gate.enabled && Number(balRes.data?.balance_real ?? 0) < gate.minUsd) {
+        return NextResponse.json({ error: grokMinError(gate.minUsd) }, { status: 403 })
       }
       await saveBot(user.id, { running: true, settings: a.settings })
       await tick(user.id)
