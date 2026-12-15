@@ -1,6 +1,7 @@
 "use client"
 
 import { useDeferredValue, useMemo, useState, type FormEvent } from "react"
+import { Search } from "lucide-react"
 import { UserLogsDialog } from "./user-logs-dialog"
 import { UserDetailSheet } from "./user-detail-sheet"
 import { toast } from "sonner"
@@ -344,22 +345,28 @@ export function UsersSection() {
   return (
     <div className="flex flex-col gap-4">
       <BalanceSummary users={data ?? []} rate={rate} />
-      <input
-        type="search"
-        placeholder="Buscar por nome, e-mail ou telefone"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        className={cn(inputCls, "max-w-sm font-sans")}
-        aria-label="Buscar usuários"
-      />
       <Panel title="Limite do robô por usuário">
-        <p className="mb-1 font-sans text-xs leading-relaxed text-term-muted">
-          O teto vale só para a pessoa indicada. Uma pode ter R$ 100 e outra R$ 500. A conta demo não usa esse teto.
-        </p>
+        <div className="flex flex-col gap-3 px-4 pt-4">
+          <p className="font-sans text-xs leading-relaxed text-term-muted">
+            O teto vale só para a pessoa indicada. Uma pode ter R$ 100 e outra R$ 500. A conta demo não usa esse teto.
+          </p>
+          <label className="relative">
+            <span className="sr-only">Buscar usuário</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-term-muted" aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Buscar por nome, e-mail ou telefone"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className={cn(inputCls, "h-12 pl-9 font-sans md:h-11")}
+              aria-label="Buscar usuário"
+            />
+          </label>
+        </div>
         {rows.length === 0 ? (
           <p className="py-6 text-center font-sans text-sm text-term-muted">Nenhum usuário encontrado.</p>
         ) : (
-          <ul>
+          <ul className="px-4">
             {rows.map((u) => (
               <UserRobotLimit key={`${u.id}-${u.robot_limit_brl ?? "none"}`} user={u} />
             ))}
