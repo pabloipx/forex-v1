@@ -5,7 +5,7 @@ import useSWR from "swr"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { SmallButton, inputCls } from "./ui"
-import { adminAction, refreshAdmin, usd } from "./use-admin"
+import { adminAction, brl, refreshAdmin, usd } from "./use-admin"
 
 type Profile = Record<string, string | number | boolean | null>
 
@@ -204,6 +204,76 @@ function WithdrawLimitEditor({ userId, current, onSaved }: { userId: string; cur
   )
 }
 
+function RobotLimitEditor({ userId, current, onSaved }: { userId: string; current: number | null; onSaved: () => void }) {
+  const [value, setValue] = useState(current != null ? String(current) : "")
+  const [busy, setBusy] = useState(false)
+  const parsed = Number(value.replace(",", "."))
+  const valid = value.trim() !== "" && Number.isFinite(parsed) && parsed > 0
+  const changed = valid ? parsed !== current : false
+
+  const save = async (limit: number | null) => {
+    setBusy(true)
+    try {
+      await adminAction({ action: "set_robot_limit", userId, limit })
+      toast.success(limit == null ? "Limite do robô removido" : `Limite do robô definido em ${brl(limit)}`)
+      if (limit == null) setValue("")
+      onSaved()
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (valid && changed) save(parsed)
+      }}
+      className="flex flex-col gap-4 rounded-xl border border-term-line bg-term-bg p-4"
+    >
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold">Limite do robô</h3>
+          <span
+            className={cn(
+              "shrink-0 rounded px-2 py-0.5 text-xs font-medium",
+              current != null ? "bg-primary/15 text-primary" : "bg-term-line/60 text-term-muted",
+            )}
+          >
+            {current != null ? brl(current) : "Sem limite"}
+          </span>
+        </div>
+        <p className="text-xs leading-relaxed text-term-muted">
+          Teto, em reais, do valor que o robô pode deixar aplicado ao mesmo tempo na conta real. Uma pessoa pode ter R$ 100 e outra R$ 500. A conta demo não usa esse teto. Vazio não trava.
+        </p>
+      </div>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-xs text-term-muted">Máximo aplicado pelo robô (R$)</span>
+        <input
+          className={cn(inputCls, "h-12 text-base md:h-11")}
+          inputMode="decimal"
+          placeholder="Sem limite"
+          aria-label="Limite do robô em reais"
+          value={value}
+          onChange={(e) => setValue(e.target.value.replace(/[^\d.,]/g, ""))}
+        />
+      </label>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {current != null && (
+          <SmallButton tone="muted" onClick={() => save(null)} disabled={busy}>
+            Remover limite
+          </SmallButton>
+        )}
+        <SmallButton type="submit" tone="accent" disabled={busy || !valid || !changed}>
+          {busy ? "Salvando..." : "Salvar limite"}
+        </SmallButton>
+      </div>
+    </form>
+  )
+}
+
 function ProfileEditor({ userId, profile, onSaved }: { userId: string; profile: Profile; onSaved: () => void }) {
   const initial = Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, str(profile[f.key]).slice(0, f.type === "date" ? 10 : undefined)]))
   const [form, setForm] = useState<Record<string, string>>(initial)
@@ -287,6 +357,12 @@ export function UserEditPanel({
         key={`limit-${profile.withdraw_limit_usd ?? "none"}`}
         userId={userId}
         current={profile.withdraw_limit_usd != null ? Number(profile.withdraw_limit_usd) : null}
+        onSaved={onSaved}
+      />
+      <RobotLimitEditor
+        key={`robot-${profile.robot_limit_brl ?? "none"}`}
+        userId={userId}
+        current={profile.robot_limit_brl != null ? Number(profile.robot_limit_brl) : null}
         onSaved={onSaved}
       />
       <ProfileEditor key={JSON.stringify(profile)} userId={userId} profile={profile} onSaved={onSaved} />

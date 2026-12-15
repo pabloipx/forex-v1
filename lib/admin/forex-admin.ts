@@ -10,6 +10,7 @@ import * as demo from "@/lib/futures/demo-engine"
 import * as engine from "@/lib/futures/engine"
 import type { Order, Position } from "@/lib/futures/types"
 import { CREDITED_DEPOSIT_STATUSES } from "@/lib/deposits"
+import { readRobotLimits, saveRobotLimit } from "@/lib/iagrok/robot-limit"
 
 export interface AdminPosition extends Position {
   user_id: string
@@ -40,6 +41,7 @@ export interface AdminUser {
   realized_pnl: number
   created_at: string | null
   last_login_at: string | null
+  robot_limit_brl: number | null
 }
 
 export interface AdminKyc {
@@ -280,6 +282,7 @@ export async function listUsers(): Promise<AdminUser[]> {
         realized_pnl: a.real.closed.reduce((s, p) => s + Number(p.realized_pnl), 0),
         created_at: null,
         last_login_at: null,
+        robot_limit_brl: null,
       },
     ]
   }
@@ -291,6 +294,7 @@ export async function listUsers(): Promise<AdminUser[]> {
     .limit(1000)
   if (error) throw new TradingError("Tabela profiles ausente. Rode scripts/setup_completo.sql.", 500)
   const ids = (profiles ?? []).map((p) => p.id as string)
+  const robotLimits = await readRobotLimits(client, ids).catch(() => new Map<string, number>())
   const [{ data: balances }, { data: open }] = ids.length
     ? await Promise.all([
         client.from("user_balances").select("user_id, balance_real, balance_demo").in("user_id", ids),
@@ -315,6 +319,7 @@ export async function listUsers(): Promise<AdminUser[]> {
     realized_pnl: 0,
     created_at: p.created_at ?? null,
     last_login_at: p.last_login_at ?? null,
+    robot_limit_brl: robotLimits.get(p.id) ?? null,
   }))
 }
 
@@ -410,6 +415,16 @@ export async function updateUserProfile(userId: string, patch: ProfilePatch) {
   if (!Object.keys(update).length) return
   const { error } = await client.from("profiles").update(update).eq("id", userId)
   if (error) throw new TradingError("Não foi possível salvar os dados do usuário", 500)
+}
+
+/** Teto, em reais, do valor que o robô pode deixar aplicado na conta real. null remove. */
+export async function setRobotLimit(userId: string, limit: number | null) {
+  if (testMode()) throw new TradingError("Limite do robô exige o banco de dados configurado")
+  try {
+    return await saveRobotLimit(db(), userId, limit)
+  } catch {
+    throw new TradingError("Não foi possível salvar o limite do robô", 500)
+  }
 }
 
 /** Limite máximo por saque do cliente (USD). null remove o limite individual. */

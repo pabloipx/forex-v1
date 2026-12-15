@@ -25,6 +25,7 @@ import {
   signKycFile,
   updateUserProfile,
   setWithdrawLimit,
+  setRobotLimit,
   updateMarket,
 } from "@/lib/admin/forex-admin"
 import {
@@ -107,6 +108,11 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("set_withdraw_limit"),
+    userId: uuid,
+    limit: z.number().finite().positive().max(10_000_000).nullable(),
+  }),
+  z.object({
+    action: z.literal("set_robot_limit"),
     userId: uuid,
     limit: z.number().finite().positive().max(10_000_000).nullable(),
   }),
@@ -199,6 +205,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: true })
       case "set_withdraw_limit":
         return NextResponse.json({ success: true, limit: await setWithdrawLimit(a.userId, a.limit) })
+      case "set_robot_limit":
+        return NextResponse.json({ success: true, limit: await setRobotLimit(a.userId, a.limit) })
       case "review_kyc":
         await reviewKyc(a.id, a.approve, a.reason ?? null)
         return NextResponse.json({ success: true })
