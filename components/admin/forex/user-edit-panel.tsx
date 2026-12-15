@@ -204,7 +204,17 @@ function WithdrawLimitEditor({ userId, current, onSaved }: { userId: string; cur
   )
 }
 
-function RobotLimitEditor({ userId, current, onSaved }: { userId: string; current: number | null; onSaved: () => void }) {
+function RobotLimitEditor({
+  userId,
+  userName,
+  current,
+  onSaved,
+}: {
+  userId: string
+  userName: string
+  current: number | null
+  onSaved: () => void
+}) {
   const [value, setValue] = useState(current != null ? String(current) : "")
   const [busy, setBusy] = useState(false)
   const parsed = Number(value.replace(",", "."))
@@ -235,7 +245,7 @@ function RobotLimitEditor({ userId, current, onSaved }: { userId: string; curren
     >
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold">Limite do robô</h3>
+          <h3 className="text-sm font-semibold">{`Limite do robô de ${userName}`}</h3>
           <span
             className={cn(
               "shrink-0 rounded px-2 py-0.5 text-xs font-medium",
@@ -246,7 +256,7 @@ function RobotLimitEditor({ userId, current, onSaved }: { userId: string; curren
           </span>
         </div>
         <p className="text-xs leading-relaxed text-term-muted">
-          Teto, em reais, do valor que o robô pode deixar aplicado ao mesmo tempo na conta real. Uma pessoa pode ter R$ 100 e outra R$ 500. A conta demo não usa esse teto. Vazio não trava.
+          Vale só para {userName}. É o teto, em reais, do que o robô pode deixar aplicado ao mesmo tempo na conta real desta pessoa. A conta demo não usa esse teto. Vazio não trava.
         </p>
       </div>
       <label className="flex flex-col gap-1.5">
@@ -362,6 +372,7 @@ export function UserEditPanel({
       <RobotLimitEditor
         key={`robot-${profile.robot_limit_brl ?? "none"}`}
         userId={userId}
+        userName={String(profile.full_name || profile.email || "este usuário")}
         current={profile.robot_limit_brl != null ? Number(profile.robot_limit_brl) : null}
         onSaved={onSaved}
       />
