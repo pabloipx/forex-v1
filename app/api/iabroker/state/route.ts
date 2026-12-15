@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { buildAiTradeRow } from "@/lib/ia-trades"
+import { readIaLimits } from "@/lib/ia/usage-limit"
 
 export const dynamic = "force-dynamic"
 
@@ -303,15 +304,16 @@ export async function GET() {
 
   const admin = createAdminClient()
   const settingKey = keyFor(userId)
-  const state = await loadState(admin, settingKey)
+  const [state, limits] = await Promise.all([loadState(admin, settingKey), readIaLimits(admin, [userId])])
+  const maxAmount = limits.get(userId) ?? null
 
   if (!state) {
-    return NextResponse.json({ state: null, balance: await readBalance(admin, userId) })
+    return NextResponse.json({ state: null, balance: await readBalance(admin, userId), maxAmount })
   }
 
   // Ao consultar, já acerta o rendimento acumulado (inclusive o tempo com o site fechado).
   const result = await settle(admin, userId, settingKey, state)
-  return NextResponse.json({ state: result.state, balance: result.balance })
+  return NextResponse.json({ state: result.state, balance: result.balance, maxAmount })
 }
 
 export async function POST(req: Request) {
@@ -381,6 +383,12 @@ export async function POST(req: Request) {
     const planId = String(body.planId || "")
     const plan = PLANS[planId]
     if (!plan) return NextResponse.json({ error: "invalid_plan" }, { status: 400 })
+
+    const limits = await readIaLimits(admin, [userId])
+    const maxAmount = limits.get(userId) ?? null
+    if (maxAmount != null && plan.amount > maxAmount) {
+      return NextResponse.json({ error: "ia_limit", maxAmount, required: plan.amount }, { status: 400 })
+    }
 
     // Impede ativar duas vezes.
     const existing = await loadState(admin, settingKey)

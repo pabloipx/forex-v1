@@ -139,6 +139,8 @@ export default function AdminDashboardClient() {
   const [iaMetaSavingId, setIaMetaSavingId] = useState<string | null>(null)
   const [iaEarningSavingId, setIaEarningSavingId] = useState<string | null>(null)
   const [iaPauseSavingId, setIaPauseSavingId] = useState<string | null>(null)
+  const [iaLimitDraft, setIaLimitDraft] = useState<Record<string, string>>({})
+  const [iaLimitSavingId, setIaLimitSavingId] = useState<string | null>(null)
   const [iaCreditDraft, setIaCreditDraft] = useState<Record<string, string>>({})
   const [iaCreditSavingId, setIaCreditSavingId] = useState<string | null>(null)
   const [iaLossSavingId, setIaLossSavingId] = useState<string | null>(null)
@@ -180,6 +182,7 @@ export default function AdminDashboardClient() {
     is_blocked: false,
     is_verified: false,
     is_affiliate: false,
+    ia_max_amount: "",
   })
   const [saving, setSaving] = useState(false)
 
@@ -675,7 +678,29 @@ export default function AdminDashboardClient() {
       is_blocked: user.is_blocked || false,
       is_verified: user.is_verified || false,
       is_affiliate: user.is_affiliate || false,
+      ia_max_amount: user.ia_max_amount != null ? String(user.ia_max_amount) : "",
     })
+  }
+
+  const handleSaveIaLimit = async (userId: string) => {
+    setIaLimitSavingId(userId)
+    try {
+      const res = await fetch("/api/admin/data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-token": ADMIN_TOKEN },
+        body: JSON.stringify({
+          action: "update_user",
+          data: { userId, ia_max_amount: iaLimitDraft[userId] ?? "" },
+        }),
+      })
+      if (!res.ok) throw new Error("Erro ao salvar limite da IA")
+      fetchIaUsers()
+      fetchUsers()
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
+      setIaLimitSavingId(null)
+    }
   }
 
   const handleSaveUser = async () => {
@@ -1245,6 +1270,11 @@ export default function AdminDashboardClient() {
                             <p className="text-adm-fg font-medium truncate">{user.email}</p>
                             {user.is_blocked && (
                               <span className="px-2 py-0.5 bg-red-500/20 text-red-500 text-xs rounded">Bloqueado</span>
+                            )}
+                            {user.ia_max_amount != null && (
+                              <span className="px-2 py-0.5 bg-primary/15 text-primary text-xs rounded">
+                                IA até {formatCurrency(user.ia_max_amount)}
+                              </span>
                             )}
   {user.is_verified && (
   <span className="px-2 py-0.5 bg-adm-accent/20 text-adm-accent text-xs rounded">
@@ -1838,7 +1868,34 @@ export default function AdminDashboardClient() {
                             <p className="text-[11px] text-adm-muted mt-1">
                               Plano {formatCurrency(u.amount)} · {u.daily}% ao dia
                               {u.activatedAt ? ` · desde ${formatDate(u.activatedAt)}` : ""}
+                              {u.maxAmount != null ? ` · limite ${formatCurrency(u.maxAmount)}` : ""}
                             </p>
+                            <div className="mt-2 flex items-end gap-2 flex-wrap">
+                              <div>
+                                <label className="text-[11px] text-adm-muted block mb-1">Limite de uso da IA (R$)</label>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  inputMode="decimal"
+                                  placeholder="Sem limite"
+                                  value={iaLimitDraft[u.userId] ?? (u.maxAmount != null ? String(u.maxAmount) : "")}
+                                  onChange={(e) =>
+                                    setIaLimitDraft((prev) => ({ ...prev, [u.userId]: e.target.value }))
+                                  }
+                                  className="h-8 w-36 bg-adm-bg border-adm-line text-adm-fg"
+                                />
+                              </div>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-adm-line"
+                                disabled={iaLimitSavingId === u.userId}
+                                onClick={() => handleSaveIaLimit(u.userId)}
+                              >
+                                {iaLimitSavingId === u.userId ? "Salvando..." : "Salvar limite"}
+                              </Button>
+                            </div>
                           </div>
                           <div className="text-right">
                             <p className="text-xs text-adm-muted">Saldo na carteira</p>
@@ -2533,6 +2590,23 @@ export default function AdminDashboardClient() {
                   onChange={(e) => setEditForm({ ...editForm, balance_real: Number.parseFloat(e.target.value) || 0 })}
                   className="bg-adm-bg border-adm-line text-adm-fg"
                 />
+              </div>
+
+              <div>
+                <label className="text-adm-muted text-sm">Limite da IA (R$)</label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="Sem limite extra"
+                  value={editForm.ia_max_amount}
+                  onChange={(e) => setEditForm({ ...editForm, ia_max_amount: e.target.value })}
+                  className="bg-adm-bg border-adm-line text-adm-fg"
+                />
+                <p className="text-[11px] text-adm-muted mt-1">
+                  Valor máximo que este usuário pode alocar na IA. Vazio libera os planos normais.
+                </p>
               </div>
 
               <div>

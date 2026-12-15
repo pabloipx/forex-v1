@@ -4,6 +4,7 @@ import { approveDeposit } from "@/lib/deposits"
 import { isAdminRequest } from "@/lib/admin/session"
 import { round2 } from "@/lib/promo-codes"
 import { buildAiTradeRow, iaEntryForResult, IA_MIN_ENTRY } from "@/lib/ia-trades"
+import { readIaLimits, saveIaLimit } from "@/lib/ia/usage-limit"
 
 // Dia atual no fuso America/Sao_Paulo (UTC-3), igual ao usado no acerto da IA.
 const iaTodayKey = () => new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)
@@ -102,7 +103,10 @@ export async function GET(req: NextRequest) {
       if (!profiles || profiles.length === 0) return NextResponse.json({ users: [] })
 
       const userIds = profiles.map((p: any) => p.id)
-      const { data: balances } = await supabase.from("user_balances").select("*").in("user_id", userIds)
+      const [{ data: balances }, iaLimits] = await Promise.all([
+        supabase.from("user_balances").select("*").in("user_id", userIds),
+        readIaLimits(supabase, userIds),
+      ])
 
       // Travas de rollover ativas de todos os usuarios, para mostrar quanto falta em cada card.
       const { data: rollovers } = await supabase
@@ -129,6 +133,7 @@ export async function GET(req: NextRequest) {
           balance_real: balance?.balance_real || 0,
           balance_demo: balance?.balance_demo || 100,
           rollover: rolloverByUser.get(profile.id) || null,
+          ia_max_amount: iaLimits.get(profile.id) ?? null,
         }
       })
 
@@ -235,9 +240,10 @@ export async function GET(req: NextRequest) {
       if (parsed.length === 0) return NextResponse.json({ iaUsers: [] })
 
       const userIds = parsed.map((p: any) => p.userId)
-      const [{ data: profiles }, { data: balances }] = await Promise.all([
+      const [{ data: profiles }, { data: balances }, iaLimits] = await Promise.all([
         supabase.from("profiles").select("id, full_name, email").in("id", userIds),
         supabase.from("user_balances").select("user_id, balance_real").in("user_id", userIds),
+        readIaLimits(supabase, userIds),
       ])
 
       const iaUsers = parsed
@@ -263,6 +269,7 @@ export async function GET(req: NextRequest) {
             balance_real: Number(balance?.balance_real || 0),
             planId: s.planId || "",
             amount: Number(s.amount || 0),
+            maxAmount: iaLimits.get(p.userId) ?? null,
             daily: Number(s.daily || 0),
             dailyMeta,
             metaOverride: hasOverride ? round2(Number(s.metaOverride)) : null,
@@ -801,6 +808,10 @@ export async function POST(req: NextRequest) {
           { onConflict: "user_id" },
         )
         if (balanceError) throw balanceError
+      }
+
+      if (payload.ia_max_amount !== undefined || payload.iaMaxAmount !== undefined) {
+        await saveIaLimit(supabase, userId, payload.ia_max_amount ?? payload.iaMaxAmount)
       }
       
       return NextResponse.json({ success: true })
