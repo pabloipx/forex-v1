@@ -306,7 +306,7 @@ export function UsersSection() {
                   </span>
                           <span className="text-term-muted">{u.email}</span>
                           {u.robot_limit_brl != null && (
-                            <span className="text-primary">{`Robô ${brl(u.robot_limit_brl)}`}</span>
+                            <span className="text-primary">{`Robô ${usd(u.robot_limit_brl)}`}</span>
                           )}
                         </button>
               </td>

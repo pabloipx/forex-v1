@@ -50,7 +50,7 @@ const CLOSE_REASON: Record<string, string> = {
   trailing_stop: "Trailing stop",
   reduce: "Ordem",
   close: "Fechamento",
-  admin_close: "Fechada pelo admin",
+  admin_close: "Fechamento",
 }
 
 const time = (iso: string) =>

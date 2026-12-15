@@ -8,8 +8,7 @@ import { closePosition, placeOrder, setTpSl, sweep } from "@/lib/futures/engine"
 import { assertCanOpen } from "@/lib/futures/user-status"
 import { TradingError } from "@/lib/futures/errors"
 import { GROK_PAUSED } from "@/lib/iagrok/constants"
-import { getUsdBrlRate } from "@/lib/fx"
-import { cappedRobotMarginUsd, readRobotLimit, robotRoomUsd } from "@/lib/iagrok/robot-limit"
+import { cappedRobotMarginUsd, readRobotLimit } from "@/lib/iagrok/robot-limit"
 
 export const grokSettingsSchema = z.object({
   account: z.enum(["demo", "real"]),
@@ -172,7 +171,10 @@ export async function saveBot(userId: string, patch: { running?: boolean; settin
   const settings = patch.settings ?? current.settings
   if (settings.account !== "real") throw new TradingError("A iagrok só opera na conta real", 400)
   const running = patch.running ?? current.running
-  if (running && !current.running) await assertCanOpen(userId)
+  if (running && !current.running) {
+    await assertCanOpen(userId)
+    await assertRobotCanStart(userId)
+  }
   const { error } = await db()
     .from("iagrok_bots")
     .upsert(
@@ -287,16 +289,36 @@ async function alignRobotStops(
   }
 }
 
-/** Margem desta entrada, limitada ao que ainda cabe no teto em reais da conta real. */
-async function marginWithinRobotLimit(userId: string, wantedUsd: number): Promise<{ margin: number; limited: boolean }> {
-  const limitBrl = await readRobotLimit(db(), userId)
-  if (limitBrl == null) return { margin: wantedUsd, limited: false }
-  let rate: number
-  try {
-    rate = (await getUsdBrlRate()).rate
-  } catch {
-    throw new TradingError("Limite do robô: cotação do dólar indisponível")
+const usdLabel = (value: number) =>
+  value.toLocaleString("pt-BR", { style: "currency", currency: "USD" })
+
+/** O número salvo no admin é o saldo mínimo em US$ para ligar o robô e o teto do que ele pode deixar aplicado. */
+async function robotLimitUsd(userId: string) {
+  return readRobotLimit(db(), userId)
+}
+
+async function realBalanceUsd(userId: string) {
+  const { data, error } = await db().from("user_balances").select("balance_real").eq("user_id", userId).maybeSingle()
+  if (error) throw new TradingError("Limite do robô: não foi possível conferir o saldo real")
+  return Number(data?.balance_real ?? 0)
+}
+
+async function assertRobotCanStart(userId: string) {
+  const limit = await robotLimitUsd(userId)
+  if (limit == null) return
+  const balance = await realBalanceUsd(userId)
+  if (balance + 0.009 < limit) {
+    throw new TradingError(
+      `O robô não liga: a conta real tem ${usdLabel(balance)} e o limite exige pelo menos ${usdLabel(limit)}.`,
+      400,
+    )
   }
+}
+
+/** Margem desta entrada, limitada ao que ainda cabe no teto em US$ da conta real. */
+async function marginWithinRobotLimit(userId: string, wantedUsd: number): Promise<{ margin: number; limited: boolean }> {
+  const limitUsd = await robotLimitUsd(userId)
+  if (limitUsd == null) return { margin: wantedUsd, limited: false }
   const { data, error } = await db()
     .from("futures_positions")
     .select("margin")
@@ -306,12 +328,9 @@ async function marginWithinRobotLimit(userId: string, wantedUsd: number): Promis
     .eq("source", "robo")
   if (error) throw new TradingError("Limite do robô: não foi possível conferir as posições abertas")
   const used = (data ?? []).reduce((sum, row) => sum + Number(row.margin || 0), 0)
-  const room = robotRoomUsd(limitBrl, rate, used)
+  const room = Math.round((limitUsd - used) * 100) / 100
   const margin = cappedRobotMarginUsd(wantedUsd, room)
-  if (margin == null) {
-    const label = limitBrl.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-    throw new TradingError(`Limite do robô atingido (${label})`)
-  }
+  if (margin == null) throw new TradingError(`Limite do robô atingido (${usdLabel(limitUsd)})`)
   return { margin, limited: true }
 }
 
@@ -328,6 +347,13 @@ export async function tick(userId: string) {
   }
   if (!bot.running) return bot
   if (bot.settings.account !== "real") return bot
+  try {
+    await assertRobotCanStart(userId)
+  } catch (e) {
+    await saveBot(userId, { running: false })
+    await log(userId, false, { kind: "info", message: e instanceof TradingError ? e.message : "Robô desligado pelo limite" })
+    return getBot(userId)
+  }
 
   const cutoff = new Date(Date.now() - TICK_MS).toISOString()
   const { data: claimed } = await admin

@@ -26,7 +26,7 @@ const REASON: Record<string, string> = {
   trailing_stop: "Trailing stop",
   liquidation: "Liquidação",
   reduce: "Ordem de redução",
-  admin_close: "Fechada pelo suporte",
+  admin_close: "Fechamento",
 }
 
 const usd = (v: number) => {

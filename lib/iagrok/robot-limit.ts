@@ -1,5 +1,5 @@
-// Teto do robô por usuário, em reais. Fica em platform_settings, que já existe,
-// para valer sem coluna nova no banco.
+// Limite do robô por usuário, em dólar: saldo mínimo para ligar e teto aplicado.
+// Fica em platform_settings, que já existe, para valer sem coluna nova no banco.
 
 export const ROBOT_LIMIT_PREFIX = "robot_limit_brl:"
 export const MIN_ROBOT_MARGIN_USD = 5
@@ -78,8 +78,6 @@ export async function saveRobotLimit(supabase: SettingsClient, userId: string, r
     {
       setting_key: key,
       setting_value: { maxBrl: amount },
-      description: "Teto do robô deste cliente, em reais",
-      is_public: false,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "setting_key" },

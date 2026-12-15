@@ -5,7 +5,7 @@ import useSWR from "swr"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { SmallButton, inputCls } from "./ui"
-import { adminAction, brl, refreshAdmin, usd } from "./use-admin"
+import { adminAction, refreshAdmin, usd } from "./use-admin"
 
 type Profile = Record<string, string | number | boolean | null>
 
@@ -225,7 +225,7 @@ function RobotLimitEditor({
     setBusy(true)
     try {
       await adminAction({ action: "set_robot_limit", userId, limit })
-      toast.success(limit == null ? "Limite do robô removido" : `Limite do robô definido em ${brl(limit)}`)
+      toast.success(limit == null ? "Limite do robô removido" : `Limite do robô definido em ${usd(limit)}`)
       if (limit == null) setValue("")
       onSaved()
     } catch (err) {
@@ -252,15 +252,15 @@ function RobotLimitEditor({
               current != null ? "bg-primary/15 text-primary" : "bg-term-line/60 text-term-muted",
             )}
           >
-            {current != null ? brl(current) : "Sem limite"}
+            {current != null ? usd(current) : "Sem limite"}
           </span>
         </div>
         <p className="text-xs leading-relaxed text-term-muted">
-          Vale só para {userName}. É o teto, em reais, do que o robô pode deixar aplicado ao mesmo tempo na conta real desta pessoa. A conta demo não usa esse teto. Vazio não trava.
+          Vale só para {userName}. O robô não liga se a conta real tiver menos que este valor em dólar. Também é o máximo que ele pode deixar aplicado ao mesmo tempo. A conta demo não usa esse limite. Vazio não trava.
         </p>
       </div>
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs text-term-muted">Máximo aplicado pelo robô (R$)</span>
+        <span className="text-xs text-term-muted">Saldo mínimo para ligar o robô (US$)</span>
         <input
           className={cn(inputCls, "h-12 text-base md:h-11")}
           inputMode="decimal"
