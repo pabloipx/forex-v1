@@ -238,7 +238,7 @@ export function GrokDesk() {
                   <dd className="text-right">{data ? `$${usd(data.settings.marginUsd)}` : "--"}</dd>
                   <dt className="text-gk-muted">Alavancagem</dt>
                   <dd className="text-right">{data ? `${data.settings.leverage}x` : "--"}</dd>
-                  <dt className="text-gk-muted">TP / SL</dt>
+                  <dt className="text-gk-muted">Gain / Loss</dt>
                   <dd className="text-right">{data ? `${data.settings.takeProfitPercent}% / ${data.settings.stopLossPercent}%` : "--"}</dd>
                   <dt className="text-gk-muted">Segurança</dt>
                   <dd className="text-right">{focusCandidate ? `${Math.round(focusCandidate.safety * 100)}%` : "--"}</dd>

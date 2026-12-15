@@ -9,6 +9,7 @@ import { Toaster, toast } from "sonner"
 import { MARKET_MAP, quoteToUsd, roundToStep, unrealizedPnl } from "@/lib/futures/markets"
 import type { AccountMode, FuturesState } from "@/lib/futures/types"
 import type { AutoTradeSettings, AutoTradeSignal, AutoTradeStatus } from "@/lib/futures/auto-trading"
+import { priceFromResultPercent } from "@/lib/futures/robot-guard"
 import { futuresApi, useFuturesState, useTickerFeed, useTradingPrefs } from "@/hooks/use-futures"
 import { useMarketFeed } from "@/hooks/use-market-feed"
 import { useTradeNotifications } from "@/hooks/use-trade-notifications"
@@ -286,11 +287,8 @@ export function FuturesTerminal({ symbol, initialTheme }: { symbol: string; init
       return
     }
 
-    const factor = 10 ** market.priceDecimals
-    const slFactor = session.settings.stopLossPercent / 100
-    const tpFactor = session.settings.takeProfitPercent / 100
-    const takeProfit = Math.round(livePrice * (signal.side === "buy" ? 1 + tpFactor : 1 - tpFactor) * factor) / factor
-    const stopLoss = Math.round(livePrice * (signal.side === "buy" ? 1 - slFactor : 1 + slFactor) * factor) / factor
+    const takeProfit = priceFromResultPercent(signal.side, livePrice, session.settings.takeProfitPercent, session.settings.leverage, market.priceDecimals, "tp")
+    const stopLoss = priceFromResultPercent(signal.side, livePrice, session.settings.stopLossPercent, session.settings.leverage, market.priceDecimals, "sl")
 
     autoInFlightRef.current = true
     processedSignalRef.current = candleKey
@@ -305,6 +303,8 @@ export function FuturesTerminal({ symbol, initialTheme }: { symbol: string; init
         marginMode: "isolated",
         takeProfit,
         stopLoss,
+        stopGainPercent: session.settings.takeProfitPercent,
+        stopLossPercent: session.settings.stopLossPercent,
         source: "robo",
       })
       const time = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
