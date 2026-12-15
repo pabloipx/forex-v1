@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { TradingError } from "@/lib/futures/errors"
 import { TEST_EMAIL, TEST_USER_ID, isTestModeEnabled } from "@/lib/futures/demo-session"
 import { MARKETS, getMarket, notionalUsd, unrealizedPnl } from "@/lib/futures/markets"
+import { priceFromResultPercent } from "@/lib/futures/robot-guard"
 import { getAllTickers } from "@/lib/futures/prices"
 import { ensureMarketSettings, saveMarketParams, type MarketParams } from "@/lib/futures/market-settings"
 import * as demo from "@/lib/futures/demo-engine"
@@ -138,6 +139,53 @@ export async function listOpenOrders(): Promise<AdminOrder[]> {
 export async function forceClosePosition(userId: string, positionId: string) {
   if (testMode()) return demo.closePosition(positionId)
   return engine.closePosition(userId, positionId, undefined, undefined, "admin")
+}
+
+function stopPercent(value: number | null) {
+  if (value == null) return null
+  if (!Number.isFinite(value) || value < 0.1 || value > 100) {
+    throw new TradingError("STOP GAIN e STOP LOSS ficam entre 0,1% e 100% do resultado.")
+  }
+  return Math.round(value * 1000) / 1000
+}
+
+export async function forceSetPositionStops(
+  userId: string,
+  positionId: string,
+  stopGainPercent: number | null,
+  stopLossPercent: number | null,
+) {
+  const gain = stopPercent(stopGainPercent)
+  const loss = stopPercent(stopLossPercent)
+  if (testMode()) return demo.setAdminStops(positionId, gain, loss)
+  const { data } = await db()
+    .from("futures_positions")
+    .select("id, symbol, side, entry_price, leverage, status")
+    .eq("id", positionId)
+    .eq("user_id", userId)
+    .eq("status", "open")
+    .maybeSingle()
+  if (!data) throw new TradingError("Posição não encontrada", 404)
+  const side = data.side === "short" ? "sell" : "buy"
+  const entry = Number(data.entry_price)
+  const leverage = Number(data.leverage) || 1
+  const decimals = getMarket(data.symbol as string)?.priceDecimals ?? 2
+  const takeProfit = gain == null ? null : priceFromResultPercent(side, entry, gain, leverage, decimals, "tp")
+  const stopLoss = loss == null ? null : priceFromResultPercent(side, entry, loss, leverage, decimals, "sl")
+  const { error } = await db()
+    .from("futures_positions")
+    .update({
+      take_profit: takeProfit,
+      stop_loss: stopLoss,
+      stop_gain_pct: gain,
+      stop_loss_pct: loss,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", positionId)
+    .eq("user_id", userId)
+    .eq("status", "open")
+  if (error) throw new TradingError("Não foi possível salvar o fechamento.", 500)
+  return { take_profit: takeProfit, stop_loss: stopLoss, stop_gain_pct: gain, stop_loss_pct: loss }
 }
 
 export async function forceCancelOrder(userId: string, orderId: string) {

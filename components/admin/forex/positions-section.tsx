@@ -20,6 +20,9 @@ interface PositionRow {
   liquidation_price: number | null
   take_profit: number | null
   stop_loss: number | null
+  stop_gain_pct?: number | null
+  stop_loss_pct?: number | null
+  source?: "manual" | "robo" | "sistema"
   upnl: number
   notional: number
   is_demo: boolean
@@ -43,6 +46,85 @@ interface OrderRow {
 }
 
 type Account = "all" | "real" | "demo"
+
+function pctText(value: number | null | undefined) {
+  return value == null || !Number.isFinite(Number(value)) ? "" : String(value)
+}
+
+function parsePct(value: string) {
+  const trimmed = value.trim().replace(",", ".")
+  if (!trimmed) return null
+  const n = Number(trimmed)
+  return Number.isFinite(n) ? n : Number.NaN
+}
+
+function CloseEditor({
+  p,
+  busy,
+  onSave,
+  onClose,
+}: {
+  p: PositionRow
+  busy: boolean
+  onSave: (gain: number | null, loss: number | null) => void
+  onClose: () => void
+}) {
+  const [gain, setGain] = useState(pctText(p.stop_gain_pct))
+  const [loss, setLoss] = useState(pctText(p.stop_loss_pct))
+
+  const save = () => {
+    const nextGain = parsePct(gain)
+    const nextLoss = parsePct(loss)
+    if (Number.isNaN(nextGain) || Number.isNaN(nextLoss)) {
+      toast.error("Use um número no STOP GAIN e no STOP LOSS.")
+      return
+    }
+    onSave(nextGain, nextLoss)
+  }
+
+  return (
+    <form
+      className="flex min-w-[16rem] flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 font-sans text-[11px] text-term-muted">
+          STOP GAIN
+          <input
+            inputMode="decimal"
+            value={gain}
+            onChange={(e) => setGain(e.target.value)}
+            placeholder="50"
+            aria-label={`STOP GAIN de ${p.symbol}`}
+            className="h-11 rounded-md border border-term-line bg-term-bg px-2 font-mono text-base text-long outline-none focus:border-primary"
+          />
+        </label>
+        <label className="flex flex-col gap-1 font-sans text-[11px] text-term-muted">
+          STOP LOSS
+          <input
+            inputMode="decimal"
+            value={loss}
+            onChange={(e) => setLoss(e.target.value)}
+            placeholder="50"
+            aria-label={`STOP LOSS de ${p.symbol}`}
+            className="h-11 rounded-md border border-term-line bg-term-bg px-2 font-mono text-base text-short outline-none focus:border-primary"
+          />
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="submit" disabled={busy} className="h-11 rounded-md bg-primary px-3 font-sans text-sm font-semibold text-primary-foreground disabled:opacity-50">
+          Salvar
+        </button>
+        <button type="button" disabled={busy} onClick={onClose} className="h-11 rounded-md bg-short/15 px-3 font-sans text-sm font-semibold text-short disabled:opacity-50">
+          Fechar agora
+        </button>
+      </div>
+    </form>
+  )
+}
 
 function AccountFilter({ value, onChange }: { value: Account; onChange: (v: Account) => void }) {
   return (
@@ -111,8 +193,45 @@ export function PositionsSection() {
         }
       >
         <ErrorNote error={positions.error} />
+        <div className="flex flex-col gap-3 p-3 md:hidden">
+          {pos.length === 0 && <p className="py-8 text-center text-xs text-term-muted">Nenhuma posição aberta.</p>}
+          {pos.map((p) => (
+            <article key={p.id} className="flex flex-col gap-3 rounded-lg border border-term-line bg-term-bg/40 p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-sans text-sm font-semibold text-term-text">{p.email}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-1.5 font-sans text-xs">
+                    <span className="font-semibold">{p.symbol}</span>
+                    <Badge tone={p.side === "long" ? "up" : "down"}>
+                      {p.side === "long" ? "Long" : "Short"} {p.leverage}x
+                    </Badge>
+                    {p.source === "robo" && <Badge tone="accent">Robô</Badge>}
+                    {p.is_demo && <Badge>demo</Badge>}
+                  </p>
+                </div>
+                <span className={cn("font-mono text-sm font-semibold", p.upnl >= 0 ? "text-long" : "text-short")}>{signedUsd(p.upnl)}</span>
+              </div>
+              <p className="font-sans text-[11px] leading-relaxed text-term-muted">
+                O aluno não fecha esta operação. Você ajusta o STOP GAIN e o STOP LOSS, ou fecha agora.
+              </p>
+              <CloseEditor
+                p={p}
+                busy={busy === p.id}
+                onSave={(stopGainPercent, stopLossPercent) =>
+                  run(
+                    p.id,
+                    { action: "set_position_stops", userId: p.user_id, positionId: p.id, stopGainPercent, stopLossPercent },
+                    `Fechamento de ${p.symbol} atualizado`,
+                  )
+                }
+                onClose={() => run(p.id, { action: "close_position", userId: p.user_id, positionId: p.id }, `Posição ${p.symbol} fechada a mercado`)}
+              />
+            </article>
+          ))}
+        </div>
+        <div className="hidden md:block">
         <DataTable
-          head={["Cliente", "Mercado", "Lado", "Qtd", "Entrada", "Marca", "Liq.", "TP / SL", "Margem", "Nocional", "PnL", "Aberta", ""]}
+          head={["Cliente", "Mercado", "Lado", "Qtd", "Entrada", "Marca", "Liq.", "TP / SL", "Margem", "Nocional", "PnL", "Aberta", "Fechamento"]}
           empty={pos.length === 0 && "Nenhuma posição aberta."}
         >
           {pos.map((p) => (
@@ -138,17 +257,23 @@ export function PositionsSection() {
               <td className={cn(td, p.upnl >= 0 ? "text-long" : "text-short")}>{signedUsd(p.upnl)}</td>
               <td className={cn(td, "text-term-muted")}>{dateTime(p.opened_at)}</td>
               <td className={td}>
-                <SmallButton
-                  tone="down"
-                  disabled={busy === p.id}
-                  onClick={() => run(p.id, { action: "close_position", userId: p.user_id, positionId: p.id }, `Posição ${p.symbol} fechada a mercado`)}
-                >
-                  Fechar
-                </SmallButton>
+                <CloseEditor
+                  p={p}
+                  busy={busy === p.id}
+                  onSave={(stopGainPercent, stopLossPercent) =>
+                    run(
+                      p.id,
+                      { action: "set_position_stops", userId: p.user_id, positionId: p.id, stopGainPercent, stopLossPercent },
+                      `Fechamento de ${p.symbol} atualizado`,
+                    )
+                  }
+                  onClose={() => run(p.id, { action: "close_position", userId: p.user_id, positionId: p.id }, `Posição ${p.symbol} fechada a mercado`)}
+                />
               </td>
             </tr>
           ))}
         </DataTable>
+        </div>
       </Panel>
 
       <Panel title={`Ordens pendentes (${ord.length})`}>
