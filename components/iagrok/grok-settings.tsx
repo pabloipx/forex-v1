@@ -69,15 +69,22 @@ export function GrokSettingsDialog({
         <DialogHeader>
           <DialogTitle className="text-gk-ink">Configurar Grok Bot</DialogTitle>
           <DialogDescription className="text-gk-muted">
-            O robô varre os ativos mais negociados e marca cada entrada como operação automática. Na conta real, o aluno não fecha essa operação: ela sai sozinha no STOP GAIN ou no STOP LOSS.
+            O robô varre os ativos mais negociados e marca cada entrada como operação automática. Ele só usa a conta real: a operação sai sozinha no STOP GAIN ou no STOP LOSS, e o aluno não fecha antes.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
+<<<<<<< HEAD
           <div className="flex items-center justify-between rounded-xl bg-gk-bg px-4 py-3">
             <span className="text-sm font-semibold">Conta real</span>
             <span className="font-mono text-sm tabular-nums text-gk-muted">{`$${usd(balances.real ?? 0)}`}</span>
           </div>
+=======
+          <p className="flex items-center justify-between rounded-xl bg-gk-bg px-3 py-2.5 text-sm">
+            <span className="font-semibold">Conta real</span>
+            <span className="font-mono tabular-nums text-gk-muted">{`$${usd(balances.real ?? 0)}`}</span>
+          </p>
+>>>>>>> fe2cce3 (Impede a iagrok de operar na conta demo.)
 
           <div className="grid grid-cols-2 gap-3">
             {FIELDS.map((f) => (
@@ -97,13 +104,17 @@ export function GrokSettingsDialog({
             ))}
           </div>
 
+<<<<<<< HEAD
           <label className="flex items-start gap-2 rounded-lg border border-gk-red/30 bg-gk-red/5 p-3 text-xs leading-relaxed text-gk-ink">
+=======
+          <label className="flex min-h-11 items-start gap-2 rounded-lg border border-gk-red/30 bg-gk-red/5 p-3 text-xs leading-relaxed text-gk-ink">
+>>>>>>> fe2cce3 (Impede a iagrok de operar na conta demo.)
             <input type="checkbox" checked={confirmReal} onChange={(e) => setConfirmReal(e.target.checked)} className="mt-0.5 size-4 accent-[#dc2626]" />
             <span>Entendo que o robô vai abrir posições com o meu saldo real e que operações alavancadas podem gerar perdas.</span>
           </label>
 
           <p className="text-[11px] leading-relaxed text-gk-muted">
-            As posições abertas pelo robô aparecem nas suas posições normais, marcadas como Robô, e podem ser fechadas a qualquer momento.
+            As posições abertas pelo robô aparecem nas suas posições normais, marcadas como Robô. Na conta real elas saem sozinhas no STOP GAIN ou no STOP LOSS.
             Resultados passados não garantem resultados futuros.
           </p>
 

@@ -70,13 +70,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 })
     }
     const a = parsed.data
+    if (a.action !== "stop" && a.settings.account !== "real") {
+      return NextResponse.json({ error: "A iagrok só opera na conta real" }, { status: 400 })
+    }
     if (a.action === "start") {
+<<<<<<< HEAD
       if (GROK_PAUSED) {
         return NextResponse.json({ error: grokPausedMessage() }, { status: 403 })
       }
       a.settings.account = "real"
       if (!a.confirmReal) {
         return NextResponse.json({ error: "Confirme que o robô vai operar com o seu saldo real" }, { status: 400 })
+=======
+      if (!a.confirmReal) {
+        return NextResponse.json({ error: "Confirme que o robô vai operar com saldo real" }, { status: 400 })
+>>>>>>> fe2cce3 (Impede a iagrok de operar na conta demo.)
       }
       await saveBot(user.id, { running: true, settings: a.settings })
       await tick(user.id)
