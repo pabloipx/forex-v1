@@ -7,6 +7,8 @@ import { ensureMarketSettings } from "@/lib/futures/market-settings"
 import { closePosition, placeOrder, setTpSl, sweep } from "@/lib/futures/engine"
 import { assertCanOpen } from "@/lib/futures/user-status"
 import { TradingError } from "@/lib/futures/errors"
+import { getUsdBrlRate } from "@/lib/fx"
+import { cappedRobotMarginUsd, readRobotLimit, robotRoomUsd } from "@/lib/iagrok/robot-limit"
 
 export const grokSettingsSchema = z.object({
   account: z.enum(["demo", "real"]),
@@ -270,6 +272,34 @@ async function alignRobotStops(
   }
 }
 
+/** Margem desta entrada, limitada ao que ainda cabe no teto em reais da conta real. */
+async function marginWithinRobotLimit(userId: string, wantedUsd: number): Promise<{ margin: number; limited: boolean }> {
+  const limitBrl = await readRobotLimit(db(), userId)
+  if (limitBrl == null) return { margin: wantedUsd, limited: false }
+  let rate: number
+  try {
+    rate = (await getUsdBrlRate()).rate
+  } catch {
+    throw new TradingError("Limite do robô: cotação do dólar indisponível")
+  }
+  const { data, error } = await db()
+    .from("futures_positions")
+    .select("margin")
+    .eq("user_id", userId)
+    .eq("is_demo", false)
+    .eq("status", "open")
+    .eq("source", "robo")
+  if (error) throw new TradingError("Limite do robô: não foi possível conferir as posições abertas")
+  const used = (data ?? []).reduce((sum, row) => sum + Number(row.margin || 0), 0)
+  const room = robotRoomUsd(limitBrl, rate, used)
+  const margin = cappedRobotMarginUsd(wantedUsd, room)
+  if (margin == null) {
+    const label = limitBrl.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+    throw new TradingError(`Limite do robô atingido (${label})`)
+  }
+  return { margin, limited: true }
+}
+
 /**
  * Uma rodada do robô: registra saídas, varre o mercado e, se houver sinal e as regras do cliente
  * permitirem, abre uma posição com TP/SL. A trava por last_tick_at impede duas rodadas simultâneas.
@@ -335,7 +365,13 @@ export async function tick(userId: string) {
       const market = getMarket(pick.symbol)!
       const price = tickers[pick.symbol].price
       const unitUsd = market.contractSize * price * quoteToUsd(market, price)
-      const qty = Math.min(market.maxQty, Math.max(market.minQty, roundToStep((s.marginUsd * s.leverage) / unitUsd, market.qtyStep)))
+      const allowance = isDemo ? { margin: s.marginUsd, limited: false } : await marginWithinRobotLimit(userId, s.marginUsd)
+      const marginUsd = allowance.margin
+      let qty = Math.min(market.maxQty, roundToStep((marginUsd * s.leverage) / unitUsd, market.qtyStep))
+      if (allowance.limited && (qty * unitUsd) / s.leverage > marginUsd + 0.01) {
+        qty = Math.floor((marginUsd * s.leverage) / unitUsd / market.qtyStep) * market.qtyStep
+      }
+      if (allowance.limited && qty < market.minQty) throw new TradingError("Limite do robô atingido")
       const lev = Math.min(s.leverage, market.maxLeverage)
       const decimals = market.priceDecimals
       try {
@@ -369,7 +405,8 @@ export async function tick(userId: string) {
         stats.lastMessage = message
         await log(userId, isDemo, { kind: "error", symbol: pick.symbol, message })
         // Saldo insuficiente ou conta bloqueada: sem isso o robô tentaria de novo a cada rodada.
-        if (/saldo|margem|bloquead/i.test(message)) {
+        // O teto do robô não desliga: a folga volta quando uma posição fecha.
+        if (!/Limite do robô/i.test(message) && /saldo|margem|bloquead/i.test(message)) {
           await admin.from("iagrok_bots").update({ running: false, updated_at: new Date().toISOString() }).eq("user_id", userId)
           await log(userId, isDemo, { kind: "info", message: "Robô desligado automaticamente" })
         }

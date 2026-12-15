@@ -1,6 +1,7 @@
 import "server-only"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { TradingError } from "@/lib/futures/errors"
+import { readRobotLimit } from "@/lib/iagrok/robot-limit"
 
 export interface UserDevice {
   id: string
@@ -77,10 +78,13 @@ export async function getUserDetail(userId: string): Promise<UserDetail> {
 
   if (profile.error) throw new TradingError("Erro ao carregar usuário", 500)
   if (!profile.data) throw new TradingError("Usuário não encontrado", 404)
+  const robotLimit = await readRobotLimit(db, userId).catch(() => null)
+  const profileRow = profile.data as UserDetail["profile"]
+  profileRow.robot_limit_brl = robotLimit
 
   const closed = closedPos.data ?? []
   return {
-    profile: profile.data as UserDetail["profile"],
+    profile: profileRow,
     balances: { real: Number(balances.data?.balance_real ?? 0), demo: Number(balances.data?.balance_demo ?? 0) },
     stats: {
       deposited: sum(deposits.data, "amount"),

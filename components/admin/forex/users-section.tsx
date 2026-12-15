@@ -24,6 +24,7 @@ interface UserRow {
   open_positions: number
   created_at: string | null
   last_login_at: string | null
+  robot_limit_brl?: number | null
 }
 
 interface Adjustment {
@@ -298,8 +299,11 @@ export function UsersSection() {
                   <span className="text-sm font-medium group-hover:text-primary group-hover:underline">
                     {u.full_name || "Sem nome"}
                   </span>
-                  <span className="text-term-muted">{u.email}</span>
-                </button>
+                          <span className="text-term-muted">{u.email}</span>
+                          {u.robot_limit_brl != null && (
+                            <span className="text-primary">{`Robô ${brl(u.robot_limit_brl)}`}</span>
+                          )}
+                        </button>
               </td>
               <td className={td}>
                 <span className="flex flex-col">
