@@ -80,6 +80,7 @@ export default function IaBrokerPage() {
   const [stageIndex, setStageIndex] = useState(0)
   const [plan, setPlan] = useState<Plan | null>(null)
   const [balance, setBalance] = useState(0)
+  const [maxAmount, setMaxAmount] = useState<number | null>(null)
   const [activatedAt, setActivatedAt] = useState<string | null>(null)
   const [paused, setPaused] = useState(false)
   const [totalCredited, setTotalCredited] = useState(0)
@@ -166,8 +167,9 @@ export default function IaBrokerPage() {
     try {
       const res = await fetch("/api/iabroker/state", { cache: "no-store" })
       if (res.ok) {
-        const { state, balance: srvBalance } = await res.json()
+        const { state, balance: srvBalance, maxAmount: srvLimit } = await res.json()
         if (typeof srvBalance === "number" && mounted.current) setBalance(srvBalance)
+        if (mounted.current) setMaxAmount(srvLimit == null ? null : Number(srvLimit))
         if (state?.active && mounted.current) {
           setPlan({ id: state.planId, amount: state.amount, daily: state.daily })
           setActivatedAt(state.activatedAt)
@@ -208,6 +210,8 @@ export default function IaBrokerPage() {
           setError(
             `Saldo insuficiente. Você tem ${brl(Number(data.balance || 0))} e o plano exige ${brl(Number(data.required || p.amount))}.`,
           )
+        } else if (data?.error === "ia_limit") {
+          setError(`Seu limite de uso da IA é ${brl(Number(data.maxAmount || 0))}. Escolha um plano até esse valor.`)
         } else {
           setError("Não foi possível ativar a IA. Tente novamente.")
         }
@@ -349,7 +353,7 @@ export default function IaBrokerPage() {
 
         {step === "connecting" && <Connecting stageIndex={stageIndex} />}
 
-        {step === "plans" && <Plans balance={balance} onSelect={handleActivate} />}
+        {step === "plans" && <Plans balance={balance} maxAmount={maxAmount} onSelect={handleActivate} />}
 
         {step === "active" && plan && (
           <ActivePanel
@@ -701,13 +705,23 @@ function Connecting({ stageIndex }: { stageIndex: number }) {
 
 /* ---------------- Etapa 3: Planos ---------------- */
 
-function Plans({ balance, onSelect }: { balance: number; onSelect: (p: Plan) => void }) {
-  const affordablePlans = PLANS.filter((p) => balance >= p.amount)
+function Plans({
+  balance,
+  maxAmount,
+  onSelect,
+}: {
+  balance: number
+  maxAmount: number | null
+  onSelect: (p: Plan) => void
+}) {
+  const allowed = (p: Plan) => maxAmount == null || p.amount <= maxAmount
+  const affordablePlans = PLANS.filter((p) => balance >= p.amount && allowed(p))
   const defaultId = affordablePlans.length ? affordablePlans[affordablePlans.length - 1].id : PLANS[0].id
   const [selected, setSelected] = useState<string>(defaultId)
   const chosen = PLANS.find((p) => p.id === selected)!
-  const canAfford = balance >= chosen.amount
-  const cheapest = PLANS[0].amount
+  const overLimit = !allowed(chosen)
+  const canAfford = balance >= chosen.amount && !overLimit
+  const cheapest = PLANS.find((p) => allowed(p))?.amount ?? PLANS[0].amount
   const missing = Math.max(0, chosen.amount - balance)
 
   return (
@@ -719,7 +733,9 @@ function Plans({ balance, onSelect }: { balance: number; onSelect: (p: Plan) => 
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-balance">Escolha o rendimento da IA</h1>
         <p className="text-muted-foreground text-sm mt-2 text-pretty max-w-md">
-          Defina quanto deseja alocar para a IA operar sozinha. Quanto maior o valor, maior o rendimento diário.
+          {maxAmount != null
+            ? `Seu limite de uso da IA é ${brl(maxAmount)}. Planos acima desse valor ficam bloqueados.`
+            : "Defina quanto deseja alocar para a IA operar sozinha. Quanto maior o valor, maior o rendimento diário."}
         </p>
       </div>
 
@@ -749,7 +765,8 @@ function Plans({ balance, onSelect }: { balance: number; onSelect: (p: Plan) => 
         {PLANS.map((p) => {
           const isSel = p.id === selected
           const highlight = p.id === "pro"
-          const locked = balance < p.amount
+          const overLimit = maxAmount != null && p.amount > maxAmount
+          const locked = balance < p.amount || overLimit
           return (
             <button
               key={p.id}
@@ -768,7 +785,7 @@ function Plans({ balance, onSelect }: { balance: number; onSelect: (p: Plan) => 
               {locked && (
                 <span className="absolute -top-2.5 left-5 flex items-center gap-1 rounded-full bg-secondary border border-border px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                   <Lock className="w-2.5 h-2.5" />
-                  Sem saldo
+                  {overLimit ? "Acima do limite" : "Sem saldo"}
                 </span>
               )}
               <div className="flex items-center justify-between mb-4">
@@ -805,7 +822,16 @@ function Plans({ balance, onSelect }: { balance: number; onSelect: (p: Plan) => 
             </span>
           </div>
         </div>
-        {canAfford ? (
+        {overLimit ? (
+          <button
+            type="button"
+            disabled
+            className="w-full sm:w-auto px-8 h-13 py-3.5 rounded-xl font-semibold bg-secondary text-muted-foreground cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            <Lock className="w-5 h-5" />
+            Acima do seu limite
+          </button>
+        ) : canAfford ? (
           <button
             onClick={() => onSelect(chosen)}
             className="w-full sm:w-auto px-8 h-13 py-3.5 rounded-xl text-primary-foreground font-semibold bg-primary hover:bg-primary-hover transition-colors flex items-center justify-center gap-2"
@@ -824,12 +850,17 @@ function Plans({ balance, onSelect }: { balance: number; onSelect: (p: Plan) => 
         )}
       </div>
 
-      {!canAfford && (
+      {overLimit ? (
+        <div className="mt-3 flex items-center justify-center gap-2 text-sm text-destructive">
+          <AlertTriangle className="w-4 h-4" />
+          {`Este plano passa do seu limite de ${brl(maxAmount || 0)}.`}
+        </div>
+      ) : !canAfford ? (
         <div className="mt-3 flex items-center justify-center gap-2 text-sm text-destructive">
           <AlertTriangle className="w-4 h-4" />
           Você precisa de {brl(missing)} a mais para ativar este plano.
         </div>
-      )}
+      ) : null}
     </div>
   )
 }
