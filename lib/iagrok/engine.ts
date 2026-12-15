@@ -189,9 +189,9 @@ export async function saveBot(userId: string, patch: { running?: boolean; settin
     )
   if (error) throw new TradingError("Não foi possível salvar o robô", 500)
   if (patch.running !== undefined && patch.running !== current.running) {
-    await log(userId, settings.account === "demo", {
+    await log(userId, false, {
       kind: "info",
-      message: running ? `Robô ligado na conta ${settings.account === "demo" ? "demo" : "real"}` : "Robô desligado",
+      message: running ? "Robô ligado na conta real" : "Robô desligado",
     })
   }
   return getBot(userId)
