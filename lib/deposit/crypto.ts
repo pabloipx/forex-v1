@@ -17,7 +17,7 @@ export const CRYPTO_OPTIONS: Record<CryptoType, CryptoOption> = {
     name: "Tether",
     glyph: "₮",
     network: "ERC-20",
-    wallet: "0x62DA8449C0F7e52c39678117ce85676c4167B9A6",
+    wallet: "0x573A77CcEC4978c9f89Bd051372461a1D75Ac5D3",
     color: "#26A17B",
   },
   btc: {
@@ -26,7 +26,7 @@ export const CRYPTO_OPTIONS: Record<CryptoType, CryptoOption> = {
     name: "Bitcoin",
     glyph: "₿",
     network: "BTC",
-    wallet: "bc1ql64v7038ma56azlwr0shhsrc9g7pg3fr4ndrpd",
+    wallet: "bc1qdw624dgfmnyxg22xwsj4pu6vq0rwacv4eqfv25",
     color: "#F7931A",
   },
   eth: {
@@ -35,7 +35,7 @@ export const CRYPTO_OPTIONS: Record<CryptoType, CryptoOption> = {
     name: "Ethereum",
     glyph: "Ξ",
     network: "ETH",
-    wallet: "0x62DA8449C0F7e52c39678117ce85676c4167B9A6",
+    wallet: "0x573A77CcEC4978c9f89Bd051372461a1D75Ac5D3",
     color: "#627EEA",
   },
   sol: {
@@ -44,7 +44,7 @@ export const CRYPTO_OPTIONS: Record<CryptoType, CryptoOption> = {
     name: "Solana",
     glyph: "S",
     network: "SOL",
-    wallet: "97uR4DUUgsaBR3D6wBkidsEfyY2Xy4oGvD22CWnQAuFm",
+    wallet: "CHT8vC4F9TopNPfXt5h2XN9Hib75UqB8NgDxDcxqeJCh",
     color: "#9945FF",
   },
 }

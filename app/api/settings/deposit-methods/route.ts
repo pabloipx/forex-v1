@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { isSuitpayConfigured } from "@/lib/suitpay"
 import { DEFAULT_CRYPTO_MIN_USD, getCryptoMinUsd, getDepositSettings, getWithdrawMinUsd } from "@/lib/fx"
 
-const CRYPTO_WALLET = "0x4a46afb8Cd04C21FD1370ECbdC1C543352e55e60"
+const CRYPTO_WALLET = "0x573A77CcEC4978c9f89Bd051372461a1D75Ac5D3"
 const CRYPTO_MIN_USD = DEFAULT_CRYPTO_MIN_USD
 
 export async function GET() {
