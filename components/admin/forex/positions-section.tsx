@@ -231,31 +231,14 @@ export function PositionsSection() {
         </div>
         <div className="hidden md:block">
         <DataTable
-          head={["Cliente", "Mercado", "Lado", "Qtd", "Entrada", "Marca", "Liq.", "TP / SL", "Margem", "Nocional", "PnL", "Aberta", "Fechamento"]}
+          head={["Cliente", "STOP GAIN / STOP LOSS", "Mercado", "Lado", "PnL", "Qtd", "Entrada", "Marca", "Liq.", "TP / SL", "Margem", "Nocional", "Aberta"]}
           empty={pos.length === 0 && "Nenhuma posição aberta."}
         >
           {pos.map((p) => (
             <tr key={p.id} className="border-b border-term-line/60 last:border-0">
               <td className={cn(td, "font-sans")}>
-                {p.email} {p.is_demo && <Badge>demo</Badge>}
+                {p.email} {p.is_demo && <Badge>demo</Badge>} {p.source === "robo" && <Badge tone="accent">Robô</Badge>}
               </td>
-              <td className={cn(td, "font-sans font-semibold")}>{p.symbol}</td>
-              <td className={td}>
-                <Badge tone={p.side === "long" ? "up" : "down"}>
-                  {p.side === "long" ? "Long" : "Short"} {p.leverage}x
-                </Badge>
-              </td>
-              <td className={td}>{p.qty}</td>
-              <td className={td}>{p.entry_price}</td>
-              <td className={td}>{p.mark ?? "—"}</td>
-              <td className={cn(td, "text-primary")}>{p.liquidation_price ? Number(p.liquidation_price).toPrecision(6) : "—"}</td>
-              <td className={td}>
-                <span className="text-long">{p.take_profit ?? "—"}</span> / <span className="text-short">{p.stop_loss ?? "—"}</span>
-              </td>
-              <td className={td}>{usd(Number(p.margin))}</td>
-              <td className={td}>{usd(p.notional, 0)}</td>
-              <td className={cn(td, p.upnl >= 0 ? "text-long" : "text-short")}>{signedUsd(p.upnl)}</td>
-              <td className={cn(td, "text-term-muted")}>{dateTime(p.opened_at)}</td>
               <td className={td}>
                 <CloseEditor
                   p={p}
@@ -270,6 +253,23 @@ export function PositionsSection() {
                   onClose={() => run(p.id, { action: "close_position", userId: p.user_id, positionId: p.id }, `Posição ${p.symbol} fechada a mercado`)}
                 />
               </td>
+              <td className={cn(td, "font-sans font-semibold")}>{p.symbol}</td>
+              <td className={td}>
+                <Badge tone={p.side === "long" ? "up" : "down"}>
+                  {p.side === "long" ? "Long" : "Short"} {p.leverage}x
+                </Badge>
+              </td>
+              <td className={cn(td, p.upnl >= 0 ? "text-long" : "text-short")}>{signedUsd(p.upnl)}</td>
+              <td className={td}>{p.qty}</td>
+              <td className={td}>{p.entry_price}</td>
+              <td className={td}>{p.mark ?? "—"}</td>
+              <td className={cn(td, "text-primary")}>{p.liquidation_price ? Number(p.liquidation_price).toPrecision(6) : "—"}</td>
+              <td className={td}>
+                <span className="text-long">{p.take_profit ?? "—"}</span> / <span className="text-short">{p.stop_loss ?? "—"}</span>
+              </td>
+              <td className={td}>{usd(Number(p.margin))}</td>
+              <td className={td}>{usd(p.notional, 0)}</td>
+              <td className={cn(td, "text-term-muted")}>{dateTime(p.opened_at)}</td>
             </tr>
           ))}
         </DataTable>
