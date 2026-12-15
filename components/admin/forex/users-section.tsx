@@ -247,7 +247,32 @@ export function UsersSection() {
   const [viewingDetail, setViewingDetail] = useState<UserRow | null>(null)
   const [blocking, setBlocking] = useState<UserRow | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const rate = useUsdBrlRate()
+
+  const downloadLeads = async () => {
+    setExporting(true)
+    try {
+      const res = await fetch("/api/admin/leads", { cache: "no-store" })
+      if (!res.ok) {
+        const json = await res.json().catch(() => null)
+        throw new Error(json?.error || "Não foi possível baixar a lista")
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      const day = new Date().toISOString().slice(0, 10)
+      link.href = url
+      link.download = `leads-kryptobit-${day}.csv`
+      link.click()
+      URL.revokeObjectURL(url)
+      toast.success("Lista de leads baixada")
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const toggleBlock = async (u: UserRow) => {
     if (!u.is_blocked) return setBlocking(u)
@@ -274,7 +299,8 @@ export function UsersSection() {
   return (
     <div className="flex flex-col gap-4">
       <BalanceSummary users={data ?? []} rate={rate} />
-      <label className="relative max-w-sm">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <label className="relative w-full max-w-sm">
         <span className="sr-only">Buscar usuários</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-term-muted" aria-hidden="true" />
         <input
@@ -286,6 +312,13 @@ export function UsersSection() {
           aria-label="Buscar usuários"
         />
       </label>
+        <SmallButton tone="accent" onClick={downloadLeads} disabled={exporting} className="min-h-11 sm:self-auto">
+          {exporting ? "Baixando…" : "Baixar lista CSV"}
+        </SmallButton>
+      </div>
+      <p className="text-xs leading-relaxed text-term-muted">
+        A lista completa traz nome, e-mail e contato de todos os leads, para a equipe de marketing.
+      </p>
       <Panel title={`Usuários (${rows.length})`}>
         <ErrorNote error={error} />
         <DataTable

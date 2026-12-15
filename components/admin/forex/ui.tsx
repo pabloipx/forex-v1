@@ -85,13 +85,15 @@ export function SmallButton({
   tone = "muted",
   disabled,
   type = "button",
-}: {
+  className,
+  }: {
   children: ReactNode
   onClick?: () => void
   tone?: "up" | "down" | "accent" | "muted"
   disabled?: boolean
   type?: "button" | "submit"
-}) {
+  className?: string
+  }) {
   return (
     <button
       type={type}
@@ -103,6 +105,7 @@ export function SmallButton({
         tone === "down" && "bg-short/15 text-short hover:bg-short/25",
         tone === "accent" && "bg-primary text-primary-foreground hover:bg-primary/90",
         tone === "muted" && "bg-term-line text-term-text hover:bg-term-line/70",
+        className,
       )}
     >
       {children}

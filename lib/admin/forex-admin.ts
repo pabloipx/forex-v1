@@ -327,6 +327,58 @@ export function isTestUserBlocked() {
   return !!g.__fxTestBlocked
 }
 
+export type MarketingLead = {
+  full_name: string | null
+  email: string
+  phone: string | null
+  country: string | null
+  created_at: string | null
+}
+
+/** Lista completa para remarketing. A visão de usuários para em 1000; esta percorre todas as páginas. */
+export async function listMarketingLeads(): Promise<MarketingLead[]> {
+  if (testMode()) {
+    return [{ full_name: "Conta de teste", email: TEST_EMAIL, phone: null, country: "BR", created_at: null }]
+  }
+  const client = db()
+  const pageSize = 1000
+  const leads: MarketingLead[] = []
+  for (let from = 0; from < 100000; from += pageSize) {
+    const { data, error } = await client
+      .from("profiles")
+      .select("email, full_name, phone, country, created_at")
+      .order("created_at", { ascending: false })
+      .range(from, from + pageSize - 1)
+    if (error) throw new TradingError("Não foi possível montar a lista de leads.", 500)
+    for (const row of data ?? []) {
+      const email = String(row.email ?? "").trim()
+      if (!email) continue
+      leads.push({
+        full_name: row.full_name ?? null,
+        email,
+        phone: row.phone ?? null,
+        country: row.country ?? null,
+        created_at: row.created_at ?? null,
+      })
+    }
+    if ((data ?? []).length < pageSize) break
+  }
+  return leads
+}
+
+function csvCell(value: string) {
+  if (/[",\n\r]/.test(value)) return `"${value.replaceAll('"', '""')}"`
+  return value
+}
+
+export function marketingLeadsCsv(leads: MarketingLead[]) {
+  const header = ["Nome", "E-mail", "Contato", "País", "Cadastro"]
+  const lines = leads.map((lead) =>
+    [lead.full_name ?? "", lead.email, lead.phone ?? "", lead.country ?? "", lead.created_at ?? ""].map(csvCell).join(","),
+  )
+  return `\uFEFF${[header.join(","), ...lines].join("\r\n")}`
+}
+
 export async function setUserBlocked(userId: string, blocked: boolean, reason: string | null) {
   const blockedReason = blocked ? reason?.trim() || null : null
   if (testMode()) {
