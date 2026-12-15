@@ -14,7 +14,7 @@ import {
 } from "./markets"
 import type { AccountMode, Fill, Order, PlaceOrderInput, Position } from "./types"
 import { ensureMarketSettings, paramsFor, withSpread } from "./market-settings"
-import { ROBOT_LOCK_MESSAGE, resultStopHit, robotPositionLocked } from "./robot-guard"
+import { ROBOT_LOCK_MESSAGE, priceFromResultPercent, resultStopHit, robotPositionLocked } from "./robot-guard"
 
 const INITIAL_BALANCE = 10000
 const EPS = 1e-12
@@ -414,6 +414,18 @@ export async function closePosition(positionId: string, qty?: number, limitPrice
     reduceOnly: true,
     execType: "close",
   })
+}
+
+export function setAdminStops(positionId: string, gain: number | null, loss: number | null) {
+  const pos = findPosition(positionId)
+  if (!pos) throw new TradingError("Posição não encontrada", 404)
+  const market = getMarket(pos.symbol)
+  const side = pos.side === "long" ? "buy" : "sell"
+  pos.stop_gain_pct = gain
+  pos.stop_loss_pct = loss
+  pos.take_profit = gain == null ? null : priceFromResultPercent(side, pos.entry_price, gain, pos.leverage, market?.priceDecimals ?? 2, "tp")
+  pos.stop_loss = loss == null ? null : priceFromResultPercent(side, pos.entry_price, loss, pos.leverage, market?.priceDecimals ?? 2, "sl")
+  return { take_profit: pos.take_profit, stop_loss: pos.stop_loss, stop_gain_pct: gain, stop_loss_pct: loss }
 }
 
 export async function setTpSl(positionId: string, tp: number | null, sl: number | null) {

@@ -7,6 +7,7 @@ import {
   adjustBalance,
   forceCancelOrder,
   forceClosePosition,
+  forceSetPositionStops,
   getOverview,
   listAdjustments,
   listKyc,
@@ -76,6 +77,13 @@ const uuid = z.string().min(1).max(64)
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close_position"), userId: uuid, positionId: uuid }),
+  z.object({
+    action: z.literal("set_position_stops"),
+    userId: uuid,
+    positionId: uuid,
+    stopGainPercent: z.number().finite().min(0.1).max(100).nullable(),
+    stopLossPercent: z.number().finite().min(0.1).max(100).nullable(),
+  }),
   z.object({ action: z.literal("cancel_order"), userId: uuid, orderId: uuid }),
   z.object({
     action: z.literal("block_user"),
@@ -172,6 +180,11 @@ export async function POST(request: NextRequest) {
     switch (a.action) {
       case "close_position":
         return NextResponse.json({ success: true, result: await forceClosePosition(a.userId, a.positionId) })
+      case "set_position_stops":
+        return NextResponse.json({
+          success: true,
+          result: await forceSetPositionStops(a.userId, a.positionId, a.stopGainPercent, a.stopLossPercent),
+        })
       case "cancel_order":
         return NextResponse.json({ success: true, result: await forceCancelOrder(a.userId, a.orderId) })
       case "block_user":
