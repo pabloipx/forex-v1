@@ -74,17 +74,10 @@ export function GrokSettingsDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
-<<<<<<< HEAD
-          <div className="flex items-center justify-between rounded-xl bg-gk-bg px-4 py-3">
-            <span className="text-sm font-semibold">Conta real</span>
-            <span className="font-mono text-sm tabular-nums text-gk-muted">{`$${usd(balances.real ?? 0)}`}</span>
-          </div>
-=======
           <p className="flex items-center justify-between rounded-xl bg-gk-bg px-3 py-2.5 text-sm">
             <span className="font-semibold">Conta real</span>
             <span className="font-mono tabular-nums text-gk-muted">{`$${usd(balances.real ?? 0)}`}</span>
           </p>
->>>>>>> fe2cce3 (Impede a iagrok de operar na conta demo.)
 
           <div className="grid grid-cols-2 gap-3">
             {FIELDS.map((f) => (
@@ -104,11 +97,7 @@ export function GrokSettingsDialog({
             ))}
           </div>
 
-<<<<<<< HEAD
-          <label className="flex items-start gap-2 rounded-lg border border-gk-red/30 bg-gk-red/5 p-3 text-xs leading-relaxed text-gk-ink">
-=======
           <label className="flex min-h-11 items-start gap-2 rounded-lg border border-gk-red/30 bg-gk-red/5 p-3 text-xs leading-relaxed text-gk-ink">
->>>>>>> fe2cce3 (Impede a iagrok de operar na conta demo.)
             <input type="checkbox" checked={confirmReal} onChange={(e) => setConfirmReal(e.target.checked)} className="mt-0.5 size-4 accent-[#dc2626]" />
             <span>Entendo que o robô vai abrir posições com o meu saldo real e que operações alavancadas podem gerar perdas.</span>
           </label>
