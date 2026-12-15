@@ -23,7 +23,7 @@ export const grokSettingsSchema = z.object({
 export type GrokSettings = z.infer<typeof grokSettingsSchema>
 
 export const DEFAULT_SETTINGS: GrokSettings = {
-  account: "demo",
+  account: "real",
   marginUsd: 20,
   leverage: 5,
   takeProfitPercent: 1.5,
@@ -139,10 +139,23 @@ const db = () => createAdminClient()
 
 export async function getBot(userId: string) {
   const { data } = await db().from("iagrok_bots").select("*").eq("user_id", userId).maybeSingle()
-  const settings = grokSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...(data?.settings ?? {}) })
+  const parsed = grokSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...(data?.settings ?? {}) })
+  let settings = parsed.success ? parsed.data : DEFAULT_SETTINGS
+  let running = Boolean(data?.running)
+  // A iagrok não opera mais na conta demo. Um robô antigo ligado nela é desligado,
+  // sem migrar as operações para a conta real por conta própria.
+  if (data && settings.account === "demo") {
+    settings = { ...settings, account: "real" }
+    running = false
+    await db()
+      .from("iagrok_bots")
+      .update({ running: false, settings, updated_at: new Date().toISOString() })
+      .eq("user_id", userId)
+    await log(userId, true, { kind: "info", message: "A conta demo não está disponível na iagrok. O robô foi desligado." })
+  }
   return {
-    running: Boolean(data?.running),
-    settings: settings.success ? settings.data : DEFAULT_SETTINGS,
+    running,
+    settings,
     stats: (data?.stats ?? {}) as GrokStats,
     startedAt: (data?.started_at as string | null) ?? null,
     lastTickAt: (data?.last_tick_at as string | null) ?? null,
@@ -156,6 +169,7 @@ async function log(userId: string, isDemo: boolean, e: Partial<{ kind: string; s
 export async function saveBot(userId: string, patch: { running?: boolean; settings?: GrokSettings }) {
   const current = await getBot(userId)
   const settings = patch.settings ?? current.settings
+  if (settings.account !== "real") throw new TradingError("A iagrok só opera na conta real", 400)
   const running = patch.running ?? current.running
   if (running && !current.running) await assertCanOpen(userId)
   const { error } = await db()
@@ -308,6 +322,7 @@ export async function tick(userId: string) {
   const admin = db()
   const bot = await getBot(userId)
   if (!bot.running) return bot
+  if (bot.settings.account !== "real") return bot
 
   const cutoff = new Date(Date.now() - TICK_MS).toISOString()
   const { data: claimed } = await admin

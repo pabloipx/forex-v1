@@ -303,7 +303,7 @@ export function GrokAutopilot({ enabled, rootRef }: { enabled: boolean; rootRef:
             Grok Bot operando
           </span>
           <span className="truncate text-xs text-term-muted phone:hidden">
-            {`Conta ${data.account === "real" ? "real" : "demo"}${data.focus ? ` · ${data.focus.replace(/USDT$/, "/USDT")}` : ""}`}
+            {`Conta real${data.focus ? ` · ${data.focus.replace(/USDT$/, "/USDT")}` : ""}`}
           </span>
         </span>
         <Link
