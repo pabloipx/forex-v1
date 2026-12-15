@@ -27,6 +27,10 @@ export interface Position {
   close_reason: string | null
   status: "open" | "closed" | "liquidated"
   is_demo: boolean
+  source?: "manual" | "robo" | "sistema"
+  stop_gain_pct?: number | null
+  stop_loss_pct?: number | null
+  lock_manual_close?: boolean
   opened_at: string
   closed_at: string | null
 }
@@ -114,6 +118,9 @@ export interface PlaceOrderInput {
   timeInForce?: TimeInForce
   takeProfit?: number | null
   stopLoss?: number | null
+  /** Percentual do resultado da margem. Usado pelo robô para STOP GAIN / STOP LOSS. */
+  stopGainPercent?: number | null
+  stopLossPercent?: number | null
   /** Quem enviou a ordem; "sistema" é reservado ao servidor (TP/SL, liquidação). */
   source?: "manual" | "robo"
 }

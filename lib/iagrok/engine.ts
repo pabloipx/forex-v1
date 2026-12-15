@@ -7,6 +7,8 @@ import { ensureMarketSettings } from "@/lib/futures/market-settings"
 import { closePosition, placeOrder, setTpSl, sweep } from "@/lib/futures/engine"
 import { assertCanOpen } from "@/lib/futures/user-status"
 import { TradingError } from "@/lib/futures/errors"
+import { getUsdBrlRate } from "@/lib/fx"
+import { cappedRobotMarginUsd, readRobotLimit, robotRoomUsd } from "@/lib/iagrok/robot-limit"
 
 export const grokSettingsSchema = z.object({
   account: z.enum(["demo", "real"]),
@@ -21,7 +23,7 @@ export const grokSettingsSchema = z.object({
 export type GrokSettings = z.infer<typeof grokSettingsSchema>
 
 export const DEFAULT_SETTINGS: GrokSettings = {
-  account: "demo",
+  account: "real",
   marginUsd: 20,
   leverage: 5,
   takeProfitPercent: 1.5,
@@ -137,10 +139,23 @@ const db = () => createAdminClient()
 
 export async function getBot(userId: string) {
   const { data } = await db().from("iagrok_bots").select("*").eq("user_id", userId).maybeSingle()
-  const settings = grokSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...(data?.settings ?? {}) })
+  const parsed = grokSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...(data?.settings ?? {}) })
+  let settings = parsed.success ? parsed.data : DEFAULT_SETTINGS
+  let running = Boolean(data?.running)
+  // A iagrok não opera mais na conta demo. Um robô antigo ligado nela é desligado,
+  // sem migrar as operações para a conta real por conta própria.
+  if (data && settings.account === "demo") {
+    settings = { ...settings, account: "real" }
+    running = false
+    await db()
+      .from("iagrok_bots")
+      .update({ running: false, settings, updated_at: new Date().toISOString() })
+      .eq("user_id", userId)
+    await log(userId, true, { kind: "info", message: "A conta demo não está disponível na iagrok. O robô foi desligado." })
+  }
   return {
-    running: Boolean(data?.running),
-    settings: settings.success ? settings.data : DEFAULT_SETTINGS,
+    running,
+    settings,
     stats: (data?.stats ?? {}) as GrokStats,
     startedAt: (data?.started_at as string | null) ?? null,
     lastTickAt: (data?.last_tick_at as string | null) ?? null,
@@ -154,6 +169,7 @@ async function log(userId: string, isDemo: boolean, e: Partial<{ kind: string; s
 export async function saveBot(userId: string, patch: { running?: boolean; settings?: GrokSettings }) {
   const current = await getBot(userId)
   const settings = patch.settings ?? current.settings
+  if (settings.account !== "real") throw new TradingError("A iagrok só opera na conta real", 400)
   const running = patch.running ?? current.running
   if (running && !current.running) await assertCanOpen(userId)
   const { error } = await db()
@@ -252,12 +268,50 @@ async function alignRobotStops(
     const tp = priceFromRoe(side, entry, s.takeProfitPercent, lev, market.priceDecimals, "tp")
     const hitSl = side === "buy" ? last <= sl : last >= sl
     try {
-      if (hitSl) await closePosition(userId, row.id as string)
-      else await setTpSl(userId, row.id as string, tp, sl)
+      await db()
+        .from("futures_positions")
+        .update({
+          source: "robo",
+          stop_gain_pct: s.takeProfitPercent,
+          stop_loss_pct: s.stopLossPercent,
+          lock_manual_close: !isDemo,
+        })
+        .eq("id", row.id)
+        .eq("status", "open")
+      if (hitSl) await closePosition(userId, row.id as string, undefined, undefined, "admin")
+      else await setTpSl(userId, row.id as string, tp, sl, "system")
     } catch (e) {
       console.error("[iagrok] falha ao alinhar stop", row.id, (e as Error).message)
     }
   }
+}
+
+/** Margem desta entrada, limitada ao que ainda cabe no teto em reais da conta real. */
+async function marginWithinRobotLimit(userId: string, wantedUsd: number): Promise<{ margin: number; limited: boolean }> {
+  const limitBrl = await readRobotLimit(db(), userId)
+  if (limitBrl == null) return { margin: wantedUsd, limited: false }
+  let rate: number
+  try {
+    rate = (await getUsdBrlRate()).rate
+  } catch {
+    throw new TradingError("Limite do robô: cotação do dólar indisponível")
+  }
+  const { data, error } = await db()
+    .from("futures_positions")
+    .select("margin")
+    .eq("user_id", userId)
+    .eq("is_demo", false)
+    .eq("status", "open")
+    .eq("source", "robo")
+  if (error) throw new TradingError("Limite do robô: não foi possível conferir as posições abertas")
+  const used = (data ?? []).reduce((sum, row) => sum + Number(row.margin || 0), 0)
+  const room = robotRoomUsd(limitBrl, rate, used)
+  const margin = cappedRobotMarginUsd(wantedUsd, room)
+  if (margin == null) {
+    const label = limitBrl.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+    throw new TradingError(`Limite do robô atingido (${label})`)
+  }
+  return { margin, limited: true }
 }
 
 /**
@@ -268,6 +322,7 @@ export async function tick(userId: string) {
   const admin = db()
   const bot = await getBot(userId)
   if (!bot.running) return bot
+  if (bot.settings.account !== "real") return bot
 
   const cutoff = new Date(Date.now() - TICK_MS).toISOString()
   const { data: claimed } = await admin
@@ -325,7 +380,13 @@ export async function tick(userId: string) {
       const market = getMarket(pick.symbol)!
       const price = tickers[pick.symbol].price
       const unitUsd = market.contractSize * price * quoteToUsd(market, price)
-      const qty = Math.min(market.maxQty, Math.max(market.minQty, roundToStep((s.marginUsd * s.leverage) / unitUsd, market.qtyStep)))
+      const allowance = isDemo ? { margin: s.marginUsd, limited: false } : await marginWithinRobotLimit(userId, s.marginUsd)
+      const marginUsd = allowance.margin
+      let qty = Math.min(market.maxQty, roundToStep((marginUsd * s.leverage) / unitUsd, market.qtyStep))
+      if (allowance.limited && (qty * unitUsd) / s.leverage > marginUsd + 0.01) {
+        qty = Math.floor((marginUsd * s.leverage) / unitUsd / market.qtyStep) * market.qtyStep
+      }
+      if (allowance.limited && qty < market.minQty) throw new TradingError("Limite do robô atingido")
       const lev = Math.min(s.leverage, market.maxLeverage)
       const decimals = market.priceDecimals
       try {
@@ -340,6 +401,8 @@ export async function tick(userId: string) {
           marginMode: "isolated",
           takeProfit: priceFromRoe(pick.side!, price, s.takeProfitPercent, lev, decimals, "tp"),
           stopLoss: priceFromRoe(pick.side!, price, s.stopLossPercent, lev, decimals, "sl"),
+          stopGainPercent: s.takeProfitPercent,
+          stopLossPercent: s.stopLossPercent,
           source: "robo",
         })) as { position_id?: string } | undefined
         await log(userId, isDemo, {
@@ -357,7 +420,8 @@ export async function tick(userId: string) {
         stats.lastMessage = message
         await log(userId, isDemo, { kind: "error", symbol: pick.symbol, message })
         // Saldo insuficiente ou conta bloqueada: sem isso o robô tentaria de novo a cada rodada.
-        if (/saldo|margem|bloquead/i.test(message)) {
+        // O teto do robô não desliga: a folga volta quando uma posição fecha.
+        if (!/Limite do robô/i.test(message) && /saldo|margem|bloquead/i.test(message)) {
           await admin.from("iagrok_bots").update({ running: false, updated_at: new Date().toISOString() }).eq("user_id", userId)
           await log(userId, isDemo, { kind: "info", message: "Robô desligado automaticamente" })
         }

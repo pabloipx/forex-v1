@@ -7,6 +7,7 @@ import {
   adjustBalance,
   forceCancelOrder,
   forceClosePosition,
+  forceSetPositionStops,
   getOverview,
   listAdjustments,
   listKyc,
@@ -24,6 +25,7 @@ import {
   signKycFile,
   updateUserProfile,
   setWithdrawLimit,
+  setRobotLimit,
   updateMarket,
 } from "@/lib/admin/forex-admin"
 import {
@@ -76,6 +78,13 @@ const uuid = z.string().min(1).max(64)
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close_position"), userId: uuid, positionId: uuid }),
+  z.object({
+    action: z.literal("set_position_stops"),
+    userId: uuid,
+    positionId: uuid,
+    stopGainPercent: z.number().finite().min(0.1).max(100).nullable(),
+    stopLossPercent: z.number().finite().min(0.1).max(100).nullable(),
+  }),
   z.object({ action: z.literal("cancel_order"), userId: uuid, orderId: uuid }),
   z.object({
     action: z.literal("block_user"),
@@ -99,6 +108,11 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("set_withdraw_limit"),
+    userId: uuid,
+    limit: z.number().finite().positive().max(10_000_000).nullable(),
+  }),
+  z.object({
+    action: z.literal("set_robot_limit"),
     userId: uuid,
     limit: z.number().finite().positive().max(10_000_000).nullable(),
   }),
@@ -172,6 +186,11 @@ export async function POST(request: NextRequest) {
     switch (a.action) {
       case "close_position":
         return NextResponse.json({ success: true, result: await forceClosePosition(a.userId, a.positionId) })
+      case "set_position_stops":
+        return NextResponse.json({
+          success: true,
+          result: await forceSetPositionStops(a.userId, a.positionId, a.stopGainPercent, a.stopLossPercent),
+        })
       case "cancel_order":
         return NextResponse.json({ success: true, result: await forceCancelOrder(a.userId, a.orderId) })
       case "block_user":
@@ -186,6 +205,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: true })
       case "set_withdraw_limit":
         return NextResponse.json({ success: true, limit: await setWithdrawLimit(a.userId, a.limit) })
+      case "set_robot_limit":
+        return NextResponse.json({ success: true, limit: await setRobotLimit(a.userId, a.limit) })
       case "review_kyc":
         await reviewKyc(a.id, a.approve, a.reason ?? null)
         return NextResponse.json({ success: true })

@@ -1,6 +1,7 @@
 "use client"
 
 import { useDeferredValue, useMemo, useState, type FormEvent } from "react"
+import { Search } from "lucide-react"
 import { UserLogsDialog } from "./user-logs-dialog"
 import { UserDetailSheet } from "./user-detail-sheet"
 import { toast } from "sonner"
@@ -24,6 +25,7 @@ interface UserRow {
   open_positions: number
   created_at: string | null
   last_login_at: string | null
+  robot_limit_brl?: number | null
 }
 
 interface Adjustment {
@@ -53,6 +55,77 @@ const fxFetcher = (url: string) =>
 function useUsdBrlRate() {
   const { data } = useSWR("/api/fx/usd-brl", fxFetcher, { refreshInterval: 60_000, revalidateOnFocus: false })
   return data?.market_rate ?? null
+}
+
+function UserRobotLimit({ user }: { user: UserRow }) {
+  const [value, setValue] = useState(user.robot_limit_brl != null ? String(user.robot_limit_brl) : "")
+  const [busy, setBusy] = useState(false)
+  const name = user.full_name || user.email
+  const parsed = Number(value.replace(",", "."))
+  const valid = value.trim() !== "" && Number.isFinite(parsed) && parsed > 0
+  const changed = valid ? parsed !== user.robot_limit_brl : false
+
+  const save = async (limit: number | null) => {
+    setBusy(true)
+    try {
+      await adminAction({ action: "set_robot_limit", userId: user.id, limit })
+      await refreshAdmin("users")
+      toast.success(limit == null ? `Limite removido de ${name}` : `Limite de ${name}: ${brl(limit)}`)
+      if (limit == null) setValue("")
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-3 border-b border-term-line/60 py-4 last:border-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-sans text-sm font-medium">{name}</p>
+          <p className="truncate font-sans text-xs text-term-muted">{user.email}</p>
+        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded px-2 py-0.5 text-xs font-medium",
+            user.robot_limit_brl != null ? "bg-primary/15 text-primary" : "bg-term-line/60 text-term-muted",
+          )}
+        >
+          {user.robot_limit_brl != null ? brl(user.robot_limit_brl) : "Sem limite"}
+        </span>
+      </div>
+      <form
+        className="flex flex-col gap-2 sm:flex-row sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (valid && changed) save(parsed)
+        }}
+      >
+        <label className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="text-xs text-term-muted">{`Teto do robô de ${name} (R$)`}</span>
+          <input
+            className={cn(inputCls, "h-12 text-base sm:h-11")}
+            inputMode="decimal"
+            placeholder="Sem limite"
+            aria-label={`Limite do robô de ${name} em reais`}
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/[^\d.,]/g, ""))}
+          />
+        </label>
+        <div className="flex gap-2">
+          {user.robot_limit_brl != null && (
+            <SmallButton tone="muted" onClick={() => save(null)} disabled={busy}>
+              Remover
+            </SmallButton>
+          )}
+          <SmallButton type="submit" tone="accent" disabled={busy || !valid || !changed}>
+            {busy ? "Salvando..." : "Salvar"}
+          </SmallButton>
+        </div>
+      </form>
+    </li>
+  )
 }
 
 function BalanceSummary({ users, rate }: { users: UserRow[]; rate: number | null }) {
@@ -272,14 +345,34 @@ export function UsersSection() {
   return (
     <div className="flex flex-col gap-4">
       <BalanceSummary users={data ?? []} rate={rate} />
-      <input
-        type="search"
-        placeholder="Buscar por nome, e-mail ou telefone"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        className={cn(inputCls, "max-w-sm font-sans")}
-        aria-label="Buscar usuários"
-      />
+      <Panel title="Limite do robô por usuário">
+        <div className="flex flex-col gap-3 px-4 pt-4">
+          <p className="font-sans text-xs leading-relaxed text-term-muted">
+            O teto vale só para a pessoa indicada. Uma pode ter R$ 100 e outra R$ 500. A conta demo não usa esse teto.
+          </p>
+          <label className="relative">
+            <span className="sr-only">Buscar usuário</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-term-muted" aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Buscar por nome, e-mail ou telefone"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className={cn(inputCls, "h-12 pl-9 font-sans md:h-11")}
+              aria-label="Buscar usuário"
+            />
+          </label>
+        </div>
+        {rows.length === 0 ? (
+          <p className="py-6 text-center font-sans text-sm text-term-muted">Nenhum usuário encontrado.</p>
+        ) : (
+          <ul className="px-4">
+            {rows.map((u) => (
+              <UserRobotLimit key={`${u.id}-${u.robot_limit_brl ?? "none"}`} user={u} />
+            ))}
+          </ul>
+        )}
+      </Panel>
       <Panel title={`Usuários (${rows.length})`}>
         <ErrorNote error={error} />
         <DataTable
@@ -298,8 +391,11 @@ export function UsersSection() {
                   <span className="text-sm font-medium group-hover:text-primary group-hover:underline">
                     {u.full_name || "Sem nome"}
                   </span>
-                  <span className="text-term-muted">{u.email}</span>
-                </button>
+                          <span className="text-term-muted">{u.email}</span>
+                          {u.robot_limit_brl != null && (
+                            <span className="text-primary">{`Robô ${brl(u.robot_limit_brl)}`}</span>
+                          )}
+                        </button>
               </td>
               <td className={td}>
                 <span className="flex flex-col">

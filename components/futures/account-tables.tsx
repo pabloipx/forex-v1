@@ -21,6 +21,7 @@ import {
 } from "@/lib/futures/markets"
 import type { AccountMode, FuturesState, Order, Position } from "@/lib/futures/types"
 import { futuresApi, type DerivativesInfo, type Ticker } from "@/hooks/use-futures"
+import { ROBOT_LOCK_MESSAGE, robotPositionLocked } from "@/lib/futures/robot-guard"
 
 interface AccountTablesProps {
   state: FuturesState | undefined
@@ -384,6 +385,13 @@ function Metric({ label, value, className }: { label: string; value: ReactNode; 
   )
 }
 
+function OriginBadge({ source, locked }: { source?: Position["source"]; locked: boolean }) {
+  if (source !== "robo" && !locked) return null
+  return (
+    <span className="rounded bg-term-accent/15 px-1 py-px text-[10px] font-semibold text-term-accent">Robô</span>
+  )
+}
+
 const cardBtn =
   "flex h-8 min-w-0 items-center justify-center truncate rounded-md border border-term-line px-2 text-xs font-semibold text-term-text transition-colors hover:border-term-muted hover:bg-term-line/60 disabled:opacity-50"
 
@@ -408,6 +416,7 @@ function PositionCard({
   const pnl = mark != null ? unrealizedPnl(market, p.side, p.qty, p.entry_price, mark) : 0
   const roi = p.margin > 0 ? (pnl / p.margin) * 100 : 0
   const up = pnl >= 0
+  const locked = robotPositionLocked(p)
 
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-lg border border-term-line/70 bg-term-bg/40 p-3">
@@ -415,7 +424,10 @@ function PositionCard({
         <div className="flex min-w-0 items-center gap-2">
           <AssetIcon market={market} size={28} />
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-[15px] font-bold leading-tight text-term-text">{p.symbol}</span>
+            <span className="flex items-center gap-1.5 truncate text-[15px] font-bold leading-tight text-term-text">
+              {p.symbol}
+              <OriginBadge source={p.source} locked={locked} />
+            </span>
             <span className="flex items-center gap-1.5 text-xs">
               <span className={cn("font-semibold", p.side === "long" ? "text-long" : "text-short")}>
                 {p.side === "long" ? "Long" : "Short"}
@@ -472,14 +484,14 @@ function PositionCard({
       </dl>
 
       <div className="grid grid-cols-3 gap-2">
-        <button type="button" onClick={onEditTpSl} className={cardBtn}>
-          Definir TP/SL
+        <button type="button" onClick={onEditTpSl} disabled={locked} className={cardBtn}>
+          {locked ? "STOP GAIN" : "Definir TP/SL"}
         </button>
-        <button type="button" onClick={onEditTpSl} className={cardBtn}>
-          Trailing stop
+        <button type="button" onClick={onEditTpSl} disabled={locked} className={cardBtn}>
+          {locked ? "STOP LOSS" : "Trailing stop"}
         </button>
-        <button type="button" onClick={onClosePosition} className={cardBtn}>
-          Fechar
+        <button type="button" onClick={onClosePosition} disabled={locked} title={locked ? ROBOT_LOCK_MESSAGE : undefined} className={cardBtn}>
+          {locked ? "Automático" : "Fechar"}
         </button>
       </div>
     </article>
@@ -553,6 +565,7 @@ function PositionTableRow({
   onChanged: () => void
 }) {
   const [busy, setBusy] = useState(false)
+  const locked = robotPositionLocked(p)
   const market = MARKET_MAP[p.symbol]
   if (!market) return null
   const d = market.priceDecimals
@@ -581,7 +594,10 @@ function PositionTableRow({
         <span className="flex items-center gap-2">
           <span className={cn("h-8 w-0.5 shrink-0 rounded-full", long ? "bg-long" : "bg-short")} aria-hidden="true" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[13px] font-bold">{p.symbol}</span>
+            <span className="flex items-center gap-1.5 text-[13px] font-bold">
+              {p.symbol}
+              <OriginBadge source={p.source} locked={locked} />
+            </span>
             <button
               type="button"
               onClick={onEditLeverage}
@@ -629,7 +645,7 @@ function PositionTableRow({
       </Td>
       <Td right>{formatUsd(p.margin)} USD</Td>
       <Td right>
-        <button type="button" onClick={onEditTpSl} className="inline-flex items-center gap-1 hover:text-term-accent">
+        <button type="button" onClick={onEditTpSl} disabled={locked} className="inline-flex items-center gap-1 hover:text-term-accent disabled:opacity-60">
           <span className={p.take_profit ? "text-long" : "text-term-muted"}>{p.take_profit ? formatPrice(p.take_profit, d) : "--"}</span>
           <span className="text-term-muted">/</span>
           <span className={p.stop_loss ? "text-short" : "text-term-muted"}>{p.stop_loss ? formatPrice(p.stop_loss, d) : "--"}</span>
@@ -639,11 +655,11 @@ function PositionTableRow({
       </Td>
       <td className="sticky right-0 whitespace-nowrap bg-term-panel px-3 py-2.5 text-right shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]">
         <span className="inline-flex gap-1.5">
-          <button type="button" onClick={onCloseLimit} disabled={busy} className={rowBtn}>
+          <button type="button" onClick={onCloseLimit} disabled={busy || locked} title={locked ? ROBOT_LOCK_MESSAGE : undefined} className={rowBtn}>
             Limite
           </button>
-          <button type="button" onClick={closeMarket} disabled={busy} className={rowBtn}>
-            {busy ? "..." : "Mercado"}
+          <button type="button" onClick={closeMarket} disabled={busy || locked} title={locked ? ROBOT_LOCK_MESSAGE : undefined} className={rowBtn}>
+            {locked ? "Automático" : busy ? "..." : "Mercado"}
           </button>
         </span>
       </td>
@@ -750,7 +766,9 @@ export function AccountTables({ state, account, marks, derivs, liveSymbol, liveP
     })
 
   const closeAll = async () => {
-    if (!window.confirm(`Fechar todas as ${positions.length} posições a mercado?`)) return
+    const locked = positions.filter((p) => robotPositionLocked(p)).length
+    const note = locked ? ` ${locked} do robô continuam até o STOP GAIN ou STOP LOSS.` : ""
+    if (!window.confirm(`Fechar as posições manuais a mercado?${note}`)) return
     setClosingAll(true)
     try {
       await futuresApi.closeAll(account)

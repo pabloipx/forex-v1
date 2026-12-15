@@ -3,12 +3,14 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { TradingError } from "@/lib/futures/errors"
 import { TEST_EMAIL, TEST_USER_ID, isTestModeEnabled } from "@/lib/futures/demo-session"
 import { MARKETS, getMarket, notionalUsd, unrealizedPnl } from "@/lib/futures/markets"
+import { priceFromResultPercent } from "@/lib/futures/robot-guard"
 import { getAllTickers } from "@/lib/futures/prices"
 import { ensureMarketSettings, saveMarketParams, type MarketParams } from "@/lib/futures/market-settings"
 import * as demo from "@/lib/futures/demo-engine"
 import * as engine from "@/lib/futures/engine"
 import type { Order, Position } from "@/lib/futures/types"
 import { CREDITED_DEPOSIT_STATUSES } from "@/lib/deposits"
+import { readRobotLimits, saveRobotLimit } from "@/lib/iagrok/robot-limit"
 
 export interface AdminPosition extends Position {
   user_id: string
@@ -39,6 +41,7 @@ export interface AdminUser {
   realized_pnl: number
   created_at: string | null
   last_login_at: string | null
+  robot_limit_brl: number | null
 }
 
 export interface AdminKyc {
@@ -140,6 +143,53 @@ export async function forceClosePosition(userId: string, positionId: string) {
   return engine.closePosition(userId, positionId, undefined, undefined, "admin")
 }
 
+function stopPercent(value: number | null) {
+  if (value == null) return null
+  if (!Number.isFinite(value) || value < 0.1 || value > 100) {
+    throw new TradingError("STOP GAIN e STOP LOSS ficam entre 0,1% e 100% do resultado.")
+  }
+  return Math.round(value * 1000) / 1000
+}
+
+export async function forceSetPositionStops(
+  userId: string,
+  positionId: string,
+  stopGainPercent: number | null,
+  stopLossPercent: number | null,
+) {
+  const gain = stopPercent(stopGainPercent)
+  const loss = stopPercent(stopLossPercent)
+  if (testMode()) return demo.setAdminStops(positionId, gain, loss)
+  const { data } = await db()
+    .from("futures_positions")
+    .select("id, symbol, side, entry_price, leverage, status")
+    .eq("id", positionId)
+    .eq("user_id", userId)
+    .eq("status", "open")
+    .maybeSingle()
+  if (!data) throw new TradingError("Posição não encontrada", 404)
+  const side = data.side === "short" ? "sell" : "buy"
+  const entry = Number(data.entry_price)
+  const leverage = Number(data.leverage) || 1
+  const decimals = getMarket(data.symbol as string)?.priceDecimals ?? 2
+  const takeProfit = gain == null ? null : priceFromResultPercent(side, entry, gain, leverage, decimals, "tp")
+  const stopLoss = loss == null ? null : priceFromResultPercent(side, entry, loss, leverage, decimals, "sl")
+  const { error } = await db()
+    .from("futures_positions")
+    .update({
+      take_profit: takeProfit,
+      stop_loss: stopLoss,
+      stop_gain_pct: gain,
+      stop_loss_pct: loss,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", positionId)
+    .eq("user_id", userId)
+    .eq("status", "open")
+  if (error) throw new TradingError("Não foi possível salvar o fechamento.", 500)
+  return { take_profit: takeProfit, stop_loss: stopLoss, stop_gain_pct: gain, stop_loss_pct: loss }
+}
+
 export async function forceCancelOrder(userId: string, orderId: string) {
   if (testMode()) return demo.cancelOrder(orderId, "Cancelada pelo administrador")
   return engine.cancelOrder(userId, orderId, "Cancelada pelo administrador")
@@ -232,6 +282,7 @@ export async function listUsers(): Promise<AdminUser[]> {
         realized_pnl: a.real.closed.reduce((s, p) => s + Number(p.realized_pnl), 0),
         created_at: null,
         last_login_at: null,
+        robot_limit_brl: null,
       },
     ]
   }
@@ -243,6 +294,7 @@ export async function listUsers(): Promise<AdminUser[]> {
     .limit(1000)
   if (error) throw new TradingError("Tabela profiles ausente. Rode scripts/setup_completo.sql.", 500)
   const ids = (profiles ?? []).map((p) => p.id as string)
+  const robotLimits = await readRobotLimits(client, ids).catch(() => new Map<string, number>())
   const [{ data: balances }, { data: open }] = ids.length
     ? await Promise.all([
         client.from("user_balances").select("user_id, balance_real, balance_demo").in("user_id", ids),
@@ -267,6 +319,7 @@ export async function listUsers(): Promise<AdminUser[]> {
     realized_pnl: 0,
     created_at: p.created_at ?? null,
     last_login_at: p.last_login_at ?? null,
+    robot_limit_brl: robotLimits.get(p.id) ?? null,
   }))
 }
 
@@ -362,6 +415,16 @@ export async function updateUserProfile(userId: string, patch: ProfilePatch) {
   if (!Object.keys(update).length) return
   const { error } = await client.from("profiles").update(update).eq("id", userId)
   if (error) throw new TradingError("Não foi possível salvar os dados do usuário", 500)
+}
+
+/** Teto, em reais, do valor que o robô pode deixar aplicado na conta real. null remove. */
+export async function setRobotLimit(userId: string, limit: number | null) {
+  if (testMode()) throw new TradingError("Limite do robô exige o banco de dados configurado")
+  try {
+    return await saveRobotLimit(db(), userId, limit)
+  } catch {
+    throw new TradingError("Não foi possível salvar o limite do robô", 500)
+  }
 }
 
 /** Limite máximo por saque do cliente (USD). null remove o limite individual. */

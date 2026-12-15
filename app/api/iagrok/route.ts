@@ -69,8 +69,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 })
     }
     const a = parsed.data
+    if (a.action !== "stop" && a.settings.account !== "real") {
+      return NextResponse.json({ error: "A iagrok só opera na conta real" }, { status: 400 })
+    }
     if (a.action === "start") {
-      if (a.settings.account === "real" && !a.confirmReal) {
+      if (!a.confirmReal) {
         return NextResponse.json({ error: "Confirme que o robô vai operar com saldo real" }, { status: 400 })
       }
       await saveBot(user.id, { running: true, settings: a.settings })
