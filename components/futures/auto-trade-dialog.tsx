@@ -82,8 +82,8 @@ export function AutoTradeDialog({
     !!market &&
     Number.isFinite(margin) && margin >= 5 && margin * (1 + lev * 0.001) <= availableBalance &&
     Number.isInteger(lev) && lev >= 1 && lev <= maxLeverage &&
-    Number.isFinite(sl) && sl >= 0.1 && sl <= 10 &&
-    Number.isFinite(tp) && tp >= 0.1 && tp <= 20 &&
+    Number.isFinite(sl) && sl >= 0.2 && sl <= 50 &&
+    Number.isFinite(tp) && tp >= 0.2 && tp <= 50 &&
     Number.isFinite(target) && target >= 0.1 && target <= 20 &&
     Number.isFinite(loss) && loss >= 0.1 && loss <= 20 &&
     Number.isInteger(maxTrades) && maxTrades >= 1 && maxTrades <= 20 &&
@@ -163,12 +163,14 @@ export function AutoTradeDialog({
               <span>Máximo neste modo: {maxLeverage}x</span>
             </label>
             <label className={fieldClass}>
-              Stop loss por operação (%)
-              <input className={inputClass} type="number" min="0.1" max="10" step="0.1" value={stopLossPercent} onChange={(e) => setStopLossPercent(e.target.value)} />
+              STOP LOSS (%)
+              <input className={inputClass} type="number" min="0.2" max="50" step="0.1" value={stopLossPercent} onChange={(e) => setStopLossPercent(e.target.value)} />
+              <span>Prejuízo máximo do resultado. Na conta real o aluno não fecha antes.</span>
             </label>
             <label className={fieldClass}>
-              Take profit por operação (%)
-              <input className={inputClass} type="number" min="0.1" max="20" step="0.1" value={takeProfitPercent} onChange={(e) => setTakeProfitPercent(e.target.value)} />
+              STOP GAIN (%)
+              <input className={inputClass} type="number" min="0.2" max="50" step="0.1" value={takeProfitPercent} onChange={(e) => setTakeProfitPercent(e.target.value)} />
+              <span>Lucro alvo do resultado, já com a alavancagem.</span>
             </label>
             <label className={fieldClass}>
               Meta diária para parar (%)

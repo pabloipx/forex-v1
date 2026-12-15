@@ -22,6 +22,8 @@ const orderSchema = z.object({
   timeInForce: z.enum(["GTC", "IOC", "FOK", "PostOnly"]).optional(),
   takeProfit: positive.nullish(),
   stopLoss: positive.nullish(),
+  stopGainPercent: z.number().finite().min(0.2).max(50).nullish(),
+  stopLossPercent: z.number().finite().min(0.2).max(50).nullish(),
   source: z.enum(["manual", "robo"]).optional(),
 })
 

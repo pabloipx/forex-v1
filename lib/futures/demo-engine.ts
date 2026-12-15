@@ -14,6 +14,7 @@ import {
 } from "./markets"
 import type { AccountMode, Fill, Order, PlaceOrderInput, Position } from "./types"
 import { ensureMarketSettings, paramsFor, withSpread } from "./market-settings"
+import { ROBOT_LOCK_MESSAGE, resultStopHit, robotPositionLocked } from "./robot-guard"
 
 const INITIAL_BALANCE = 10000
 const EPS = 1e-12
@@ -65,6 +66,9 @@ interface FillArgs {
   reduceOnly?: boolean
   takeProfit?: number | null
   stopLoss?: number | null
+  stopGainPercent?: number | null
+  stopLossPercent?: number | null
+  source?: "manual" | "robo" | "sistema"
   order?: Order
   orderType?: Order["order_type"]
   execType?: string
@@ -144,6 +148,10 @@ function fill(a: FillArgs) {
         liquidation_price: liquidationPrice(side, a.price, a.leverage),
         take_profit: a.takeProfit ?? null,
         stop_loss: a.stopLoss ?? null,
+        source: a.source ?? "manual",
+        stop_gain_pct: a.stopGainPercent ?? null,
+        stop_loss_pct: a.stopLossPercent ?? null,
+        lock_manual_close: !a.isDemo && a.source === "robo" && a.stopGainPercent != null && a.stopLossPercent != null,
         realized_pnl: 0,
         fees_paid: feeOpen,
         exit_price: null,
@@ -176,6 +184,7 @@ function fill(a: FillArgs) {
     time_in_force: "IOC",
     take_profit: a.takeProfit ?? null,
     stop_loss: a.stopLoss ?? null,
+    source: a.source ?? "manual",
     reserved_margin: 0,
     status: "filled",
     filled_price: null,
@@ -237,10 +246,21 @@ export async function placeOrder(input: PlaceOrderInput) {
   if (input.reduceOnly) {
     const opposite = existing && (existing.side === "long" ? "sell" : "buy") === input.side
     if (!opposite) throw new TradingError("Reduce-only exige uma posição aberta no lado oposto")
+    if (existing && input.source !== "robo" && robotPositionLocked(existing)) throw new TradingError(ROBOT_LOCK_MESSAGE, 403)
   }
   const execPrice = input.side === "buy" ? ticker.ask || ticker.price : ticker.bid || ticker.price
   const fillQty = input.reduceOnly && existing ? Math.min(qty, existing.qty) : qty
-  const base = { isDemo, market, side: input.side, leverage, marginMode, reduceOnly: input.reduceOnly }
+  const base = {
+    isDemo,
+    market,
+    side: input.side,
+    leverage,
+    marginMode,
+    reduceOnly: input.reduceOnly,
+    source: input.source ?? "manual",
+    stopGainPercent: input.stopGainPercent,
+    stopLossPercent: input.stopLossPercent,
+  }
 
   if (input.orderType === "market") {
     validateTpSl(input.side, execPrice, input.takeProfit, input.stopLoss, market.priceDecimals)
@@ -357,6 +377,7 @@ function findPosition(positionId: string) {
 export async function closePosition(positionId: string, qty?: number, limitPrice?: number) {
   const pos = findPosition(positionId)
   if (!pos) throw new TradingError("Posição não encontrada", 404)
+  if (robotPositionLocked(pos)) throw new TradingError(ROBOT_LOCK_MESSAGE, 403)
   const market = getMarket(pos.symbol)
   if (!market) throw new TradingError("Mercado inválido")
   const closeQty = qty ? Math.min(roundToStep(qty, market.qtyStep), pos.qty) : pos.qty
@@ -398,6 +419,7 @@ export async function closePosition(positionId: string, qty?: number, limitPrice
 export async function setTpSl(positionId: string, tp: number | null, sl: number | null) {
   const pos = findPosition(positionId)
   if (!pos) throw new TradingError("Posição não encontrada", 404)
+  if (robotPositionLocked(pos)) throw new TradingError(ROBOT_LOCK_MESSAGE, 403)
   const ticker = await getExecutionTicker(pos.symbol)
   validateTpSl(pos.side === "long" ? "buy" : "sell", ticker?.price ?? pos.entry_price, tp, sl, getMarket(pos.symbol)?.priceDecimals ?? 2, "preço atual")
   pos.take_profit = tp
@@ -489,9 +511,15 @@ export async function sweep() {
         price = p.liquidation_price
         execType = "liquidation"
         feeRate = 0
+      } else if (resultStopHit(p.side, p.entry_price, last, p.leverage, p.stop_gain_pct, p.stop_loss_pct) === "stop_loss") {
+        price = last
+        execType = "stop_loss"
       } else if (p.stop_loss != null && (isLong ? last <= p.stop_loss : last >= p.stop_loss)) {
         price = last
         execType = "stop_loss"
+      } else if (resultStopHit(p.side, p.entry_price, last, p.leverage, p.stop_gain_pct, p.stop_loss_pct) === "take_profit") {
+        price = last
+        execType = "take_profit"
       } else if (p.take_profit != null && (isLong ? last >= p.take_profit : last <= p.take_profit)) {
         price = last
         execType = "take_profit"

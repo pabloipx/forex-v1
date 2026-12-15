@@ -252,8 +252,18 @@ async function alignRobotStops(
     const tp = priceFromRoe(side, entry, s.takeProfitPercent, lev, market.priceDecimals, "tp")
     const hitSl = side === "buy" ? last <= sl : last >= sl
     try {
-      if (hitSl) await closePosition(userId, row.id as string)
-      else await setTpSl(userId, row.id as string, tp, sl)
+      await db()
+        .from("futures_positions")
+        .update({
+          source: "robo",
+          stop_gain_pct: s.takeProfitPercent,
+          stop_loss_pct: s.stopLossPercent,
+          lock_manual_close: !isDemo,
+        })
+        .eq("id", row.id)
+        .eq("status", "open")
+      if (hitSl) await closePosition(userId, row.id as string, undefined, undefined, "admin")
+      else await setTpSl(userId, row.id as string, tp, sl, "system")
     } catch (e) {
       console.error("[iagrok] falha ao alinhar stop", row.id, (e as Error).message)
     }
@@ -340,6 +350,8 @@ export async function tick(userId: string) {
           marginMode: "isolated",
           takeProfit: priceFromRoe(pick.side!, price, s.takeProfitPercent, lev, decimals, "tp"),
           stopLoss: priceFromRoe(pick.side!, price, s.stopLossPercent, lev, decimals, "sl"),
+          stopGainPercent: s.takeProfitPercent,
+          stopLossPercent: s.stopLossPercent,
           source: "robo",
         })) as { position_id?: string } | undefined
         await log(userId, isDemo, {
