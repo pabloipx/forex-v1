@@ -15,7 +15,6 @@ import { ExchangeTopbar } from "@/components/deposit/exchange-topbar"
 
 const QUICK_AMOUNTS = [100, 200, 500, 1000, 2000, 5000]
 const DEFAULT_MIN_WITHDRAWAL = 100
-const USD_TO_BRL = 6.0
 
 const limitsFetcher = (url: string) => fetch(url).then((r) => r.json() as Promise<{ min_withdraw_usd?: number }>)
 
@@ -64,6 +63,7 @@ export default function WithdrawPage() {
   const [pixKeyType, setPixKeyType] = useState<PixKeyType>("cpf")
   const [crypto, setCrypto] = useState<Crypto>("usdt")
   const [wallet, setWallet] = useState("")
+  const [btcPrice, setBtcPrice] = useState<number | null>(null)
 
   const [balance, setBalance] = useState(0)
   const [bonusLocked, setBonusLocked] = useState(0)
@@ -153,6 +153,29 @@ export default function WithdrawPage() {
   const blocked = !completion.complete || !kycOk
 
   const parsed = useMemo(() => (amount ? Number.parseFloat(amount.replace(/\./g, "").replace(",", ".")) : 0), [amount])
+
+  useEffect(() => {
+    if (method !== "crypto" || crypto !== "btc") return
+    let cancelled = false
+    fetch("/api/futures/tickers?d=BTCUSDT")
+      .then((r) => r.json())
+      .then((data) => {
+        const price = Number(data?.tickers?.BTCUSDT?.price)
+        if (!cancelled && Number.isFinite(price) && price > 0) setBtcPrice(price)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [method, crypto])
+
+  const cryptoPayout = crypto === "usdt" ? parsed : btcPrice ? parsed / btcPrice : 0
+  const cryptoLabel =
+    crypto === "usdt"
+      ? `${cryptoPayout.toFixed(2)} USDT`
+      : btcPrice
+        ? `${cryptoPayout.toFixed(8)} BTC`
+        : "BTC"
 
   const onAmount = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const n = e.target.value.replace(/\D/g, "")
@@ -403,8 +426,14 @@ export default function WithdrawPage() {
                       : "Somente rede Ethereum (ERC-20). Envios para outra rede não podem ser recuperados."}
                   </p>
                   <div className="flex items-center justify-between rounded border border-[#e6e8eb] bg-[#f3f5f7] px-3 py-2">
-                    <span className="text-xs text-[#81858c]">{`Aproximado (1 USD = R$ ${USD_TO_BRL.toFixed(2)})`}</span>
-                    <span className="font-mono text-sm font-semibold">{`${(parsed / USD_TO_BRL).toFixed(2)} ${crypto.toUpperCase()}`}</span>
+                    <span className="text-xs text-[#81858c]">
+                      {crypto === "usdt"
+                        ? "1 USDT = US$ 1,00"
+                        : btcPrice
+                          ? `1 BTC = US$ ${btcPrice.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          : "Buscando cotação do BTC"}
+                    </span>
+                    <span className="font-mono text-sm font-semibold">{cryptoLabel}</span>
                   </div>
                 </div>
               )}
@@ -421,7 +450,7 @@ export default function WithdrawPage() {
                       disabled={!canSubmit}
                       className="mt-2 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#121214] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
-                      {submitting ? "Processando..." : method === "crypto" ? `Sacar ${(parsed / USD_TO_BRL).toFixed(2)} ${crypto.toUpperCase()}` : `Sacar US$ ${amount || "0,00"}`}
+                      {submitting ? "Processando..." : method === "crypto" ? `Sacar ${cryptoLabel}` : `Sacar US$ ${amount || "0,00"}`}
                     </button>
                     </div>
                   </FormStep>
