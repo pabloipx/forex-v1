@@ -323,7 +323,7 @@ export function UsersSection() {
         <ErrorNote error={error} />
         <DataTable
           head={["Cliente", "Contato", "KYC", "Saldo", "Demo (US$)", "Posições", "Cadastro", "Status", "Ações"]}
-          empty={rows.length === 0 && "Nenhum usuário encontrado."}
+          empty={rows.length === 0 && (error ? "A lista não carregou. Atualize a página." : "Nenhum usuário encontrado.")}
         >
           {rows.map((u) => (
             <tr key={u.id} className="border-b border-term-line/60 last:border-0">

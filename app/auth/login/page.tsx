@@ -9,6 +9,22 @@ import { Eye, EyeOff, Loader2, ShieldAlert } from "lucide-react"
 import { recordDeviceSession } from "@/lib/device-session"
 import { AUTH_ACCENT, AUTH_ACCENT_TEXT, AUTH_INPUT, AUTH_LABEL, AuthLayout } from "@/components/auth/auth-layout"
 
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("O servidor de login demorou demais. Tente de novo.")), ms)
+    work.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+}
+
 async function getBlockStatus(
   supabase: ReturnType<typeof createClient>,
   userId: string,
@@ -35,7 +51,7 @@ export default function LoginPage() {
     const checkSession = async () => {
       try {
         const supabase = createClient()
-        const { data } = await supabase.auth.getSession()
+        const { data } = await withTimeout(supabase.auth.getSession(), 8000)
         if (data.session) {
           const ban = await getBlockStatus(supabase, data.session.user.id)
           if (ban.blocked) {
@@ -73,10 +89,13 @@ export default function LoginPage() {
 
     try {
       const supabase = createClient()
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: trimmedEmail,
-        password: trimmedPassword,
-      })
+      const { data: signInData, error: signInError } = await withTimeout(
+        supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password: trimmedPassword,
+        }),
+        12000,
+      )
 
       if (signInError) {
         const msg = signInError.message.toLowerCase()
@@ -95,7 +114,7 @@ export default function LoginPage() {
         throw new Error(signInError.message)
       }
 
-      const ban = await getBlockStatus(supabase, signInData.user.id)
+      const ban = await withTimeout(getBlockStatus(supabase, signInData.user.id), 8000)
       if (ban.blocked) {
         await supabase.auth.signOut()
         setBlockedReason(ban.reason)
@@ -104,7 +123,7 @@ export default function LoginPage() {
       }
 
       // Registra este dispositivo/navegador para a tela "Dispositivos conectados".
-      await recordDeviceSession()
+      void recordDeviceSession()
 
       router.push("/futures")
     } catch (err: unknown) {

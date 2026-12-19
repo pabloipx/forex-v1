@@ -292,15 +292,20 @@ export async function listUsers(): Promise<AdminUser[]> {
     .select("id, email, full_name, phone, country, kyc_status, is_blocked, blocked_reason, created_at, last_login_at")
     .order("created_at", { ascending: false })
     .limit(1000)
-  if (error) throw new TradingError("Tabela profiles ausente. Rode scripts/setup_completo.sql.", 500)
+  if (error) throw new TradingError("Não foi possível carregar os usuários. O banco demorou a responder.", 500)
   const ids = (profiles ?? []).map((p) => p.id as string)
   const robotLimits = await readRobotLimits(client, ids).catch(() => new Map<string, number>())
-  const [{ data: balances }, { data: open }] = ids.length
-    ? await Promise.all([
-        client.from("user_balances").select("user_id, balance_real, balance_demo").in("user_id", ids),
-        client.from("futures_positions").select("user_id").eq("status", "open").in("user_id", ids),
-      ])
-    : [{ data: [] }, { data: [] }]
+  const balances: { user_id: string; balance_real: number; balance_demo: number }[] = []
+  const open: { user_id: string }[] = []
+  for (let i = 0; i < ids.length; i += 80) {
+    const chunk = ids.slice(i, i + 80)
+    const [balanceResult, openResult] = await Promise.all([
+      client.from("user_balances").select("user_id, balance_real, balance_demo").in("user_id", chunk),
+      client.from("futures_positions").select("user_id").eq("status", "open").in("user_id", chunk),
+    ])
+    if (!balanceResult.error) balances.push(...((balanceResult.data ?? []) as typeof balances))
+    if (!openResult.error) open.push(...((openResult.data ?? []) as typeof open))
+  }
   const bal = Object.fromEntries((balances ?? []).map((b) => [b.user_id as string, b]))
   const openCount: Record<string, number> = {}
   for (const r of open ?? []) openCount[r.user_id as string] = (openCount[r.user_id as string] ?? 0) + 1
