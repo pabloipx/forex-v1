@@ -27,7 +27,15 @@ class AdminFetchError extends Error {
 }
 
 const fetcher = async (url: string) => {
-  const res = await fetch(url, { cache: "no-store" })
+  let res: Response
+  try {
+    res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) })
+  } catch (e) {
+    if (e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new AdminFetchError("O banco não respondeu a tempo.", 504)
+    }
+    throw e
+  }
   const json = await res.json().catch(() => ({}))
   if (!res.ok) throw new AdminFetchError(json.error ?? "Erro ao carregar", res.status)
   return json.data
@@ -36,7 +44,9 @@ const fetcher = async (url: string) => {
 export function useAdminView<T>(view: AdminView, refreshMs = 0) {
   return useSWR<T>(`/api/admin/forex?view=${view}`, fetcher, {
     refreshInterval: refreshMs,
-    revalidateOnFocus: true,
+    revalidateOnFocus: false,
+    errorRetryInterval: 20000,
+    errorRetryCount: 1,
     keepPreviousData: true,
   })
 }

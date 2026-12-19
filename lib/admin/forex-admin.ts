@@ -197,67 +197,72 @@ export async function forceCancelOrder(userId: string, orderId: string) {
 
 // ---------- Visão geral ----------
 
+async function countRows(table: string, apply?: (query: any) => any) {
+  let query = db().from(table).select("*", { count: "exact", head: true })
+  if (apply) query = apply(query)
+  const { count, error } = await query
+  if (error) throw new TradingError("A visão geral não carregou: o banco não respondeu.", 503)
+  return count ?? 0
+}
+
 export async function getOverview() {
-  const [positions, orders, users, cash, kyc] = await Promise.all([
-    listOpenPositions(),
-    listOpenOrders(),
-    listUsers(),
-    getCashflow().catch(() => null),
-    listKyc().catch(() => [] as AdminKyc[]),
-  ])
-  const real = positions.filter((p) => !p.is_demo)
-
-  let closed: Pick<Position, "realized_pnl" | "fees_paid" | "closed_at" | "status">[] = []
   if (testMode()) {
-    closed = demo.getTestAccounts().real.closed
-  } else {
-    const since = new Date(Date.now() - 30 * 86400_000).toISOString()
-    const { data } = await db()
-      .from("futures_positions")
-      .select("realized_pnl, fees_paid, closed_at, status")
-      .eq("is_demo", false)
-      .neq("status", "open")
-      .gte("closed_at", since)
-      .limit(5000)
-    closed = (data ?? []) as typeof closed
+    const users = await listUsers()
+    const positions = await listOpenPositions()
+    const orders = await listOpenOrders()
+    const real = positions.filter((p) => !p.is_demo)
+    return {
+      mode: "test" as const,
+      users: users.length,
+      blockedUsers: users.filter((u) => u.is_blocked).length,
+      pendingKyc: 0,
+      cash: null,
+      totalRealBalance: users.reduce((s, u) => s + u.balance_real, 0),
+      openPositions: real.length,
+      openOrders: orders.filter((o) => !o.is_demo).length,
+      openInterest: real.reduce((s, p) => s + p.notional, 0),
+      marginInUse: real.reduce((s, p) => s + Number(p.margin), 0),
+      clientUpnl: real.reduce((s, p) => s + p.upnl, 0),
+      houseUpnl: -real.reduce((s, p) => s + p.upnl, 0),
+      clientRealized24: 0,
+      fees24: 0,
+      clientRealized30: 0,
+      fees30: 0,
+      houseResult30: 0,
+      liquidations30: 0,
+      exposure: [],
+    }
   }
-
-  const dayAgo = Date.now() - 86400_000
-  const closed24 = closed.filter((p) => p.closed_at && new Date(p.closed_at).getTime() >= dayAgo)
-  const sum = (arr: typeof closed, k: "realized_pnl" | "fees_paid") => arr.reduce((s, p) => s + Number(p[k] ?? 0), 0)
-
-  const exposure = MARKETS.map((m) => {
-    const ps = real.filter((p) => p.symbol === m.symbol)
-    const long = ps.filter((p) => p.side === "long").reduce((s, p) => s + p.notional, 0)
-    const short = ps.filter((p) => p.side === "short").reduce((s, p) => s + p.notional, 0)
-    const upnl = ps.reduce((s, p) => s + p.upnl, 0)
-    return { symbol: m.symbol, category: m.category, long, short, net: long - short, upnl, count: ps.length }
-  }).filter((e) => e.count > 0)
-
-  const clientUpnl = real.reduce((s, p) => s + p.upnl, 0)
-  const clientRealized30 = sum(closed, "realized_pnl")
-  const fees30 = sum(closed, "fees_paid")
-
+  const [users, blockedUsers, openPositions, openOrders, pendingKyc, cash, balances] = await Promise.all([
+    countRows("profiles"),
+    countRows("profiles", (query) => query.eq("is_blocked", true)),
+    countRows("futures_positions", (query) => query.eq("status", "open").eq("is_demo", false)),
+    countRows("futures_orders", (query) => query.eq("status", "open").eq("is_demo", false)),
+    countRows("kyc_submissions", (query) => query.eq("status", "pending")),
+    getCashflow().catch(() => null),
+    db().from("user_balances").select("balance_real").limit(5000),
+  ])
+  const totalRealBalance = (balances.data ?? []).reduce((sum, row) => sum + Number(row.balance_real ?? 0), 0)
   return {
-    mode: testMode() ? "test" : "database",
-    users: users.length,
-    blockedUsers: users.filter((u) => u.is_blocked).length,
-    pendingKyc: kyc.filter((k) => k.status === "pending").length,
+    mode: "database" as const,
+    users,
+    blockedUsers,
+    pendingKyc,
     cash,
-    totalRealBalance: users.reduce((s, u) => s + u.balance_real, 0),
-    openPositions: real.length,
-    openOrders: orders.filter((o) => !o.is_demo).length,
-    openInterest: real.reduce((s, p) => s + p.notional, 0),
-    marginInUse: real.reduce((s, p) => s + Number(p.margin), 0),
-    clientUpnl,
-    houseUpnl: -clientUpnl,
-    clientRealized24: sum(closed24, "realized_pnl"),
-    fees24: sum(closed24, "fees_paid"),
-    clientRealized30,
-    fees30,
-    houseResult30: -clientRealized30 + fees30,
-    liquidations30: closed.filter((p) => p.status === "liquidated").length,
-    exposure,
+    totalRealBalance,
+    openPositions,
+    openOrders,
+    openInterest: 0,
+    marginInUse: 0,
+    clientUpnl: 0,
+    houseUpnl: 0,
+    clientRealized24: 0,
+    fees24: 0,
+    clientRealized30: 0,
+    fees30: 0,
+    houseResult30: 0,
+    liquidations30: 0,
+    exposure: [],
   }
 }
 

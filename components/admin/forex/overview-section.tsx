@@ -170,7 +170,7 @@ function Exposure({ rows }: { rows: Overview["exposure"] }) {
 }
 
 export function OverviewSection() {
-  const { data, error } = useAdminView<Overview>("overview", 3000)
+  const { data, error } = useAdminView<Overview>("overview", 30000)
 
   if (!data) return error ? <ErrorNote error={error} /> : <p className="text-sm text-term-muted">Carregando...</p>
 
