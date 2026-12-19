@@ -17,7 +17,9 @@ export async function GET(request: NextRequest) {
   }
   try {
     const result = await sweep()
-    await tickAllRunning(50).catch((e) => console.error("[iagrok] cron falhou:", (e as Error).message))
+    // Poucos robôs por minuto. Cinquenta rodadas junto com a varredura global
+    // seguravam conexões até a próxima execução e o banco parava de responder.
+    await tickAllRunning(5).catch((e) => console.error("[iagrok] cron falhou:", (e as Error).message))
     return NextResponse.json(result)
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 })

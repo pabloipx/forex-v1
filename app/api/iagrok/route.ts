@@ -1,11 +1,9 @@
-import { after, NextResponse, type NextRequest } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/server"
 import { errorResponse, requireUser } from "@/lib/futures/http"
 import { GROK_PAUSED, grokPausedMessage } from "@/lib/iagrok/constants"
 import { getBot, grokSettingsSchema, listEvents, performance, saveBot, syncClosed, tick } from "@/lib/iagrok/engine"
-import { sweep } from "@/lib/futures/engine"
-
 export const dynamic = "force-dynamic"
 
 async function snapshot(userId: string) {
@@ -46,10 +44,7 @@ async function snapshot(userId: string) {
 export async function GET() {
   try {
     const user = await requireUser()
-    await sweep(user.id).catch((e) => console.error("[iagrok] sweep falhou:", (e as Error).message))
     const data = await snapshot(user.id)
-    // Cada consulta da página também faz o robô rodar (no máximo uma rodada a cada 20s).
-    if (data.running && !GROK_PAUSED) after(() => tick(user.id).catch((e) => console.error("[iagrok]", (e as Error).message)))
     return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } })
   } catch (e) {
     return errorResponse(e)

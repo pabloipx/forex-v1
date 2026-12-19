@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { loadState, sweep, TradingError } from "@/lib/futures/engine"
+import { loadState, TradingError } from "@/lib/futures/engine"
 import { errorResponse, requireUser } from "@/lib/futures/http"
 import type { FuturesState } from "@/lib/futures/types"
 
@@ -22,8 +22,6 @@ export async function GET(request: NextRequest) {
   const account = request.nextUrl.searchParams.get("account") === "demo" ? "demo" : "real"
   try {
     const user = await requireUser()
-    // Cada consulta do usuario tambem processa suas ordens pendentes, TP/SL e liquidacoes.
-    await sweep(user.id).catch((e) => console.error("[futures] sweep falhou:", (e as Error).message))
     const state = await loadState(user.id, account === "demo")
     const body: FuturesState = { configured: true, authenticated: true, email: user.email, account, ...state }
     return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } })
