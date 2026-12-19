@@ -89,6 +89,9 @@ export default function LoginPage() {
         if (msg.includes("too many requests")) {
           throw new Error("Muitas tentativas. Aguarde alguns minutos.")
         }
+        if (msg.includes("load failed") || msg.includes("failed to fetch") || msg.includes("network")) {
+          throw new Error("Não foi possível falar com o servidor de login. Tente de novo em instantes.")
+        }
         throw new Error(signInError.message)
       }
 
@@ -105,7 +108,12 @@ export default function LoginPage() {
 
       router.push("/futures")
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Erro ao fazer login"
+      const raw = err instanceof Error ? err.message : "Erro ao fazer login"
+      const lower = raw.toLowerCase()
+      const message =
+        lower.includes("load failed") || lower.includes("failed to fetch") || lower.includes("network")
+          ? "Não foi possível falar com o servidor de login. Tente de novo em instantes."
+          : raw
       setError(message)
       setIsLoading(false)
     }
