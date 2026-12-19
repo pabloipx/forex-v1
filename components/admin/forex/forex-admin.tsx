@@ -14,6 +14,7 @@ import {
   Gauge,
   Headset,
   LogOut,
+  Megaphone,
   Menu,
   Percent,
   PiggyBank,
@@ -39,9 +40,11 @@ import { LimitsSection } from "./limits-section"
 import { LaunchesSection } from "./launches-section"
 import { InvestorsSection } from "./investors-section"
 import { PassiveRatesSection } from "./passive-rates-section"
+import { NoticeSection } from "./notice-section"
 
 const SECTIONS = [
   { id: "overview", label: "Visão geral", group: "Painel", icon: BarChart3, Component: OverviewSection },
+  { id: "notice", label: "Aviso", group: "Painel", icon: Megaphone, Component: NoticeSection },
   { id: "positions", label: "Posições e ordens", group: "Painel", icon: CandlestickChart, Component: PositionsSection },
   { id: "markets", label: "Mercados", group: "Mercado", icon: SlidersHorizontal, Component: MarketsSection },
   { id: "launches", label: "Lançamentos", group: "Mercado", icon: Rocket, Component: LaunchesSection },
